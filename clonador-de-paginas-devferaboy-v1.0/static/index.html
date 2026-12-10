@@ -1,0 +1,2423 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>
+  /* Aplica o tema ANTES da primeira pintura: zero flash claro/escuro (FOUC). */
+  (function () {
+    var t = "light";
+    try {
+      t = localStorage.getItem("dfb-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      try { if (t && t.charAt(0) === '"') t = JSON.parse(t); } catch (e) {}
+    } catch (e) {
+      if (window.matchMedia("(prefers-color-scheme: dark)").matches) t = "dark";
+    }
+    if (t !== "dark") t = "light";
+    document.documentElement.setAttribute("data-theme", t);
+    document.documentElement.style.colorScheme = t;
+  })();
+</script>
+<meta name="description" content="DevFeraBoy — Clonador de Páginas. Qualquer página. Sua, offline, em segundos. HTML, CSS, JS, imagens e fontes empacotados em ZIP ou HTML único." />
+<meta name="theme-color" content="#f7f7f8" id="metaThemeColor" />
+<title>DevFeraBoy — Clonador de Páginas</title>
+<link rel="icon" type="image/png" sizes="48x48" href="/static/favicon.png?v=20261207-logo" />
+<link rel="preload" as="image" href="/static/devferaboy-logo.webp?v=20261207-logo" type="image/webp" fetchpriority="high" />
+<link rel="preload" as="font" type="font/woff2" href="/static/fonts/PlusJakartaSans-Variable.woff2" crossorigin />
+<link rel="preload" as="font" type="font/woff2" href="/static/fonts/Inter-Variable.woff2" crossorigin />
+<style>
+  /* ---------- Tipografia local (SIL OFL): Plus Jakarta Sans + Inter + JetBrains Mono ---------- */
+  @font-face {
+    font-family: "Plus Jakarta Sans";
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url("/static/fonts/PlusJakartaSans-Variable.woff2") format("woff2");
+  }
+  @font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("/static/fonts/Inter-Variable.woff2") format("woff2");
+  }
+  @font-face {
+    font-family: "JetBrains Mono";
+    font-style: normal;
+    font-weight: 100 800;
+    font-display: swap;
+    src: url("/static/fonts/JetBrainsMono-Variable.woff2") format("woff2");
+  }
+  /* Fallbacks com métricas casadas: o swap não desloca linhas nem gera CLS */
+  @font-face {
+    font-family: "DFB Display Fallback";
+    src: local("Segoe UI"), local("Helvetica Neue"), local("Arial"), local("Liberation Sans");
+    size-adjust: 102%;
+    ascent-override: 101.76%;
+    descent-override: 21.76%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: "DFB Sans Fallback";
+    src: local("Segoe UI"), local("Helvetica Neue"), local("Arial"), local("Liberation Sans");
+    size-adjust: 105.5%;
+    ascent-override: 91.82%;
+    descent-override: 22.86%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: "DFB Mono Fallback Win";
+    src: local("Consolas");
+    size-adjust: 91.7%;
+    ascent-override: 111.23%;
+    descent-override: 32.72%;
+    line-gap-override: 0%;
+  }
+  @font-face {
+    font-family: "DFB Mono Fallback";
+    src: local("SFMono-Regular"), local("Menlo"), local("Liberation Mono"), local("DejaVu Sans Mono");
+    size-adjust: 100%;
+    ascent-override: 102%;
+    descent-override: 30%;
+    line-gap-override: 0%;
+  }
+
+  :root {
+    --font-display: "Plus Jakarta Sans", "DFB Display Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-sans: "Inter", "DFB Sans Fallback", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "JetBrains Mono", "DFB Mono Fallback Win", "DFB Mono Fallback", ui-monospace, monospace;
+    --bg: #f5f5f7;
+    --bg-elev: #ffffff;
+    --header-bg: rgba(252, 252, 253, 0.86);
+    --surface: #fafafb;
+    --field-bg: #fafafb;
+    --card: #ffffff;
+    --border: #e3e2e8;
+    --border-strong: #d0cfd8;
+    --ink: #111115;
+    --ink-soft: #2a2a31;
+    --muted: #64646e;
+    --dim: #868691;
+    --accent: #c8102e;
+    --accent-hover: #e01636;
+    --accent-grad: linear-gradient(180deg, #e21a37 0%, #c80f2b 55%, #b80c25 100%);
+    --accent-soft: #fdf0f2;
+    --accent-border: #c43a52;
+    --accent-ring: rgba(200, 16, 46, 0.13);
+    --accent-glow: 0 10px 26px -8px rgba(200, 16, 46, 0.48), 0 3px 8px -2px rgba(200, 16, 46, 0.22);
+    --accent-glow-hover: 0 16px 34px -8px rgba(200, 16, 46, 0.58), 0 4px 12px -2px rgba(200, 16, 46, 0.28);
+    --hover-glow: rgba(200, 16, 46, 0.065);
+    --shadow-header: 0 10px 32px -12px rgba(18, 18, 24, 0.12);
+    --shadow-card: 0 22px 48px -16px rgba(18, 18, 24, 0.13), 0 2px 6px rgba(18, 18, 24, 0.03);
+    --shadow-hover: 0 18px 36px -14px rgba(18, 18, 24, 0.18), 0 4px 12px -4px rgba(18, 18, 24, 0.06);
+    --shadow-sm: 0 1px 2px rgba(18, 18, 24, 0.04);
+    --switch-off: #dbd9e2;
+    --ok: #15803d;
+    --ok-soft: #ecfdf3;
+    --warn: #b45309;
+    --warn-soft: #fffbeb;
+    --console-bg: #141317;
+    --console-ink: #d7d5de;
+    --stage-bg: #ebebf0;
+    --stage-dot: rgba(18, 18, 24, 0.13);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  [data-theme="dark"] {
+    --bg: #0c0c0f;
+    --bg-elev: #15151a;
+    --header-bg: rgba(14, 14, 18, 0.85);
+    --surface: #18181e;
+    --field-bg: #101014;
+    --card: #141419;
+    --border: #272730;
+    --border-strong: #3a3a46;
+    --ink: #f4f3f7;
+    --ink-soft: #dedce6;
+    --muted: #a2a1ae;
+    --dim: #787785;
+    --accent: #f03553;
+    --accent-hover: #ff4d68;
+    --accent-grad: linear-gradient(180deg, #ee2241 0%, #d41431 55%, #bd0f2a 100%);
+    --accent-soft: rgba(232, 32, 64, 0.13);
+    --accent-border: #e43a57;
+    --accent-ring: rgba(240, 53, 83, 0.20);
+    --accent-glow: 0 10px 28px -8px rgba(225, 29, 58, 0.50), 0 3px 10px -2px rgba(225, 29, 58, 0.25);
+    --accent-glow-hover: 0 18px 38px -8px rgba(240, 45, 80, 0.62), 0 4px 14px -2px rgba(240, 45, 80, 0.32);
+    --hover-glow: rgba(240, 53, 83, 0.08);
+    --shadow-header: 0 12px 34px -12px rgba(0, 0, 0, 0.7);
+    --shadow-card: 0 26px 56px -18px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.025) inset;
+    --shadow-hover: 0 22px 44px -16px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(240, 53, 83, 0.12);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --switch-off: #343440;
+    --ok: #4ade80;
+    --ok-soft: rgba(74, 222, 128, 0.11);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.11);
+    --console-bg: #09090c;
+    --console-ink: #d2cfdb;
+    --stage-bg: #09090c;
+    --stage-dot: rgba(255, 255, 255, 0.08);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-top: 98px; }
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px; line-height: 1.6; letter-spacing: -0.008em; font-kerning: normal;
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+  html.theme-anim, html.theme-anim body, html.theme-anim .card, html.theme-anim .site-header,
+  html.theme-anim .opt-card, html.theme-anim .url-input, html.theme-anim .pill, html.theme-anim .theme-btn {
+    transition: background-color .28s ease, border-color .28s ease, color .2s ease, box-shadow .28s ease;
+  }
+  ::selection { background: var(--accent-ring); color: var(--ink); }
+  a { color: inherit; text-decoration: none; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .55; }
+  svg { display: block; flex-shrink: 0; }
+  code { font-family: var(--font-mono); font-size: .88em; letter-spacing: -0.01em; }
+  .hidden { display: none !important; }
+
+  /* Coluna ampliada: 920px no desktop e 1060px em monitores ultrawide */
+  .wrap { width: min(100% - 40px, 920px); margin-inline: auto; min-width: 0; }
+  @media (min-width: 1900px) {
+    .wrap { width: min(100% - 64px, 1060px); }
+  }
+
+  /* ---------- Menu fixo ---------- */
+  .site-header {
+    position: sticky; top: 0; z-index: 60;
+    background: var(--header-bg);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    border-bottom: 1px solid var(--border);
+    transition: box-shadow .28s ease, background-color .28s ease;
+  }
+  .site-header.scrolled { box-shadow: var(--shadow-header); }
+  .header-inner { height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; flex-shrink: 0; background: transparent; border: 0; box-shadow: none; }
+  /* Opção 3: logo nova inteira e transparente, sem caixa/círculo ao redor. */
+  .avatar {
+    width: 67px; height: 68px; flex-shrink: 0; display: grid; place-items: center;
+    background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow: visible;
+    transition: transform .4s var(--ease-spring);
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: contain; display: block; background: transparent; border: 0; box-shadow: none; }
+  .brand-text { display: flex; flex-direction: column; justify-content: center; gap: 2px; line-height: 1.15; min-width: 0; }
+  .brand-name {
+    font-family: var(--font-display); font-size: 20px; font-weight: 800;
+    letter-spacing: -.02em; color: var(--accent); white-space: nowrap;
+  }
+  .brand-code { font-family: var(--font-mono); font-size: .62em; font-weight: 600; letter-spacing: 0; margin-left: 6px; color: var(--accent); opacity: .85; }
+  .brand-sub {
+    font-family: var(--font-sans);
+    font-size: 12.5px; font-weight: 500; letter-spacing: .01em; color: var(--muted); white-space: nowrap;
+  }
+  .header-nav { display: none; align-items: center; gap: 6px; }
+  .header-nav a {
+    position: relative; font-size: 14px; font-weight: 500; letter-spacing: -0.008em; color: var(--muted); padding: 9px 14px; border-radius: 10px;
+    transition: color .2s, background-color .2s, transform .25s var(--ease-out), box-shadow .2s; white-space: nowrap;
+  }
+  .header-nav a.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  @media (min-width: 840px) {
+    .header-inner { width: min(100% - 40px, 1020px); }
+    .header-nav { display: flex; }
+  }
+  @media (min-width: 1900px) {
+    .header-inner { width: min(100% - 64px, 1160px); }
+  }
+
+  .theme-btn {
+    position: relative; overflow: hidden;
+    display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px;
+    background: var(--card); border: 1px solid var(--border-strong); border-radius: 999px;
+    font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); box-shadow: var(--shadow-sm);
+    transition: transform .25s var(--ease-out), border-color .2s, box-shadow .25s, color .2s, background-color .2s;
+    white-space: nowrap;
+  }
+  .theme-btn svg { transition: transform .45s var(--ease-spring); }
+  .theme-btn:active { transform: scale(.96); }
+  [data-theme="light"] .icon-sun { display: none; }
+  [data-theme="dark"] .icon-moon { display: none; }
+
+  /* ---------- Hero ---------- */
+  main { padding-top: clamp(28px, 4vw, 46px); padding-bottom: 16px; }
+  .hero h1 {
+    margin: 0; font-family: var(--font-display); font-size: clamp(2.45rem, 5.2vw, 4.15rem); font-weight: 800;
+    line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance;
+  }
+  .hero h1 .red {
+    color: var(--accent);
+    background: linear-gradient(100deg, var(--accent) 10%, #e8344f 90%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  [data-theme="light"] .hero h1 .red {
+    background: linear-gradient(100deg, #b80c27 0%, #d91635 85%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero p {
+    margin: 22px 0 30px; color: var(--muted); font-size: clamp(15.5px, 1.35vw, 17.5px); font-weight: 400;
+    line-height: 1.72; letter-spacing: -0.01em; max-width: 62ch; text-wrap: pretty;
+  }
+
+  /* ---------- Cards base + holofote que segue o mouse ---------- */
+  .card {
+    position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+    box-shadow: var(--shadow-sm); min-width: 0;
+    transition: transform .35s var(--ease-out), border-color .25s ease, box-shadow .35s var(--ease-out), background-color .25s ease;
+  }
+  .spotlight { overflow: hidden; isolation: isolate; }
+  .spotlight::before {
+    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), var(--hover-glow), transparent 70%);
+    opacity: 0; transition: opacity .35s ease;
+  }
+  .spotlight > * { position: relative; z-index: 1; }
+
+  .cloner-card { padding: clamp(20px, 3vw, 32px); box-shadow: var(--shadow-card); }
+  .field-label { display: block; font-size: 14.5px; font-weight: 600; color: var(--ink); margin-bottom: 10px; letter-spacing: -0.012em; }
+  .group { margin-top: 24px; min-width: 0; }
+
+  .url-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  @media (min-width: 580px) { .url-row { grid-template-columns: minmax(0, 1fr) auto; } }
+  .url-input {
+    width: 100%; height: 56px; padding: 0 18px; border-radius: 12px;
+    background: var(--field-bg); border: 1.5px solid var(--border);
+    font-family: var(--font-mono); font-size: 14.5px; font-weight: 400; letter-spacing: -0.015em; color: var(--ink);
+    outline: none; min-width: 0; transition: border-color .2s, box-shadow .25s, background-color .2s, transform .2s var(--ease-out);
+  }
+  .url-input::placeholder { color: var(--dim); }
+  .url-input:focus { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-ring); background: var(--card); }
+
+  /* ---------- Botões refinados (brilho diagonal + elevação + profundidade) ---------- */
+  .btn {
+    position: relative; overflow: hidden; isolation: isolate;
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    height: 46px; padding: 0 20px; border-radius: 12px; border: 1px solid transparent;
+    font-size: 14.5px; font-weight: 600; letter-spacing: -0.012em; white-space: nowrap; user-select: none;
+    transition: transform .28s var(--ease-out), box-shadow .28s var(--ease-out), border-color .22s ease, background-color .22s ease, color .22s ease, filter .22s ease;
+  }
+  .btn > * { position: relative; z-index: 2; }
+  .btn svg { transition: transform .3s var(--ease-spring); }
+  .btn::before {
+    content: ""; position: absolute; top: -20%; bottom: -20%; left: -45%; width: 38%; z-index: 1;
+    background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,.30) 50%, transparent 100%);
+    transform: translateX(-160%) skewX(-22deg); pointer-events: none;
+    transition: transform .75s var(--ease-out);
+  }
+  .btn:active:not(:disabled) { transform: translateY(0) scale(.975); transition-duration: .08s; }
+  .btn:focus-visible, .pill:focus-visible, .pill:focus-within, .opt-card:focus-within,
+  .switch-card:focus-within, .chip:focus-visible, summary:focus-visible, .header-nav a:focus-visible, .brand:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 3px;
+  }
+
+  .btn-primary {
+    background: var(--accent-grad); color: #fff; height: 56px; padding: 0 28px; font-size: 15.5px;
+    font-family: var(--font-display); font-weight: 700; letter-spacing: -0.014em;
+    border-color: rgba(255, 255, 255, 0.10);
+    box-shadow: var(--accent-glow), inset 0 1px 0 rgba(255,255,255,.26), inset 0 -2px 0 rgba(0,0,0,.18);
+    text-shadow: 0 1px 1px rgba(0,0,0,.14);
+  }
+  .btn-outline {
+    background: linear-gradient(180deg, var(--card), var(--surface));
+    border-color: var(--border-strong); color: var(--ink); font-weight: 600;
+    box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .btn-outline::before { background: linear-gradient(105deg, transparent 0%, var(--hover-glow) 50%, transparent 100%); }
+  .btn-soft {
+    background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); font-weight: 600;
+    box-shadow: 0 2px 6px -2px rgba(200,16,46,.12);
+  }
+  .btn-sm { height: 38px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+  .btn-primary.btn-sm { height: 38px; font-size: 13px; padding: 0 16px; }
+
+  /* ---------- Cartões de opção (radio) com indicador animado ---------- */
+  .opt-grid { display: grid; gap: 12px; }
+  .opt-grid.cols-2 { grid-template-columns: 1fr; }
+  @media (min-width: 620px) { .opt-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .opt-grid.cols-3 { grid-template-columns: 1fr; }
+  @media (min-width: 700px) { .opt-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .opt-card {
+    position: relative; display: block; cursor: pointer; padding: 16px 44px 16px 18px;
+    background: linear-gradient(180deg, var(--surface), var(--card));
+    border: 1.5px solid var(--border); border-radius: 14px;
+    transition: transform .3s var(--ease-out), border-color .22s ease, background-color .22s ease, box-shadow .3s var(--ease-out);
+    min-width: 0;
+  }
+  .opt-card input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .opt-card strong { display: block; font-family: var(--font-display); font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: -0.018em; color: var(--ink); margin-bottom: 5px; transition: color .2s; }
+  .opt-card span { display: block; font-size: 13.5px; font-weight: 400; line-height: 1.58; letter-spacing: -0.004em; color: var(--muted); text-wrap: pretty; }
+  .opt-card::after {
+    content: ""; position: absolute; top: 16px; right: 16px; width: 20px; height: 20px; border-radius: 50%;
+    border: 1.5px solid var(--border-strong); background: var(--card);
+    transition: transform .32s var(--ease-spring), border-color .2s, background-color .2s, box-shadow .2s;
+  }
+  .opt-card:has(input:checked) {
+    background: linear-gradient(160deg, var(--accent-soft), var(--card) 130%);
+    border-color: var(--accent-border);
+    box-shadow: 0 6px 18px -8px rgba(200,16,46,.18), inset 0 0 0 1px rgba(200,16,46,.05);
+  }
+  .opt-card:has(input:checked)::after {
+    border-color: #c8102e; background-color: #c8102e;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    background-size: 12px; background-position: center; background-repeat: no-repeat;
+    box-shadow: 0 3px 10px -2px rgba(200,16,46,.45);
+  }
+
+  /* ---------- Switches ---------- */
+  .switch-card {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; cursor: pointer;
+    padding: 18px; background: linear-gradient(180deg, var(--surface), var(--card));
+    border: 1.5px solid var(--border); border-radius: 14px; min-width: 0;
+    transition: transform .3s var(--ease-out), border-color .22s, box-shadow .3s var(--ease-out);
+  }
+  .switch-card > div { flex: 1 1 auto; min-width: 0; }
+  .switch-card strong { display: block; font-family: var(--font-display); font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: -0.018em; margin-bottom: 5px; }
+  .switch-card span.desc { display: block; font-size: 13.5px; font-weight: 400; line-height: 1.58; letter-spacing: -0.004em; color: var(--muted); text-wrap: pretty; }
+  .switch-label { position: relative; display: inline-flex; flex-shrink: 0; cursor: pointer; margin-top: 2px; }
+  .switch-input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .switch-track {
+    width: 46px; height: 26px; border-radius: 999px; background: var(--switch-off);
+    position: relative; transition: background-color .25s ease, box-shadow .25s ease; display: block;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.08);
+  }
+  .switch-knob {
+    position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.24);
+    display: grid; place-items: center; color: #c8102e;
+    transition: transform .32s var(--ease-spring);
+  }
+  .switch-knob svg { opacity: 0; transform: scale(.5); transition: opacity .18s, transform .28s var(--ease-spring); }
+  .switch-input:checked + .switch-track { background: linear-gradient(180deg, #d91635, #b80c25); box-shadow: 0 3px 12px -3px rgba(200,16,46,.5); }
+  .switch-input:checked + .switch-track .switch-knob { transform: translateX(20px); }
+  .switch-input:checked + .switch-track .switch-knob svg { opacity: 1; transform: scale(1); }
+
+  /* ---------- Pílulas de páginas & chips ---------- */
+  .pill-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .pill {
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    height: 44px; padding: 0 20px; border-radius: 11px; font-size: 14.5px; font-weight: 600; letter-spacing: -0.012em;
+    background: linear-gradient(180deg, var(--card), var(--surface));
+    border: 1.5px solid var(--border-strong); color: var(--ink);
+    box-shadow: var(--shadow-sm);
+    transition: transform .28s var(--ease-out), background-color .2s, border-color .2s, color .2s, box-shadow .28s var(--ease-out);
+    position: relative; user-select: none;
+  }
+  .pill input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .pill:has(input:checked) {
+    background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent);
+    box-shadow: 0 6px 16px -6px rgba(200,16,46,.28);
+  }
+  .hint { margin: 11px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+  .examples { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; font-size: 13.5px; color: var(--muted); }
+  .chip {
+    font-family: var(--font-mono); font-size: 13px; font-weight: 500; letter-spacing: -0.015em;
+    padding: 6px 14px; border-radius: 999px; background: var(--surface);
+    border: 1px solid var(--border-strong); color: var(--ink-soft);
+    transition: transform .25s var(--ease-out), border-color .2s, color .2s, background-color .2s, box-shadow .25s;
+  }
+
+  .more-opts { margin-top: 18px; }
+  .more-opts summary {
+    list-style: none; display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+    font-size: 14px; font-weight: 600; color: var(--muted); user-select: none; border-radius: 8px;
+    padding: 4px 8px; margin-left: -8px;
+    transition: color .2s, background-color .2s, transform .2s var(--ease-out);
+  }
+  .more-opts summary::-webkit-details-marker { display: none; }
+  .more-opts[open] summary svg { transform: rotate(180deg); }
+  .more-opts summary svg { transition: transform .28s var(--ease-out); }
+  .more-grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding-top: 14px; }
+  @media (min-width: 620px) { .more-grid { grid-template-columns: 1fr 1fr; } }
+  .mini-check {
+    display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 450; letter-spacing: -0.008em; color: var(--ink-soft); cursor: pointer;
+    padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
+    transition: transform .22s var(--ease-out), border-color .2s, background-color .2s;
+  }
+  .mini-check input { accent-color: #c8102e; width: 17px; height: 17px; margin: 0; flex-shrink: 0; cursor: pointer; }
+  .mini-select {
+    height: 42px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface);
+    color: var(--ink); font-size: 14px; padding: 0 12px; width: 100%; cursor: pointer; transition: border-color .2s;
+  }
+  .mini-select:hover { border-color: var(--accent-border); }
+
+  /* ---------- Painel de resultado / preview ampliado ---------- */
+  .result-card { margin-top: 22px; overflow: hidden; box-shadow: var(--shadow-card); scroll-margin-top: 96px; }
+  @media (min-width: 1120px) {
+    .result-card {
+      width: min(calc(100vw - 64px), 1280px);
+      margin-left: calc((100% - min(calc(100vw - 64px), 1280px)) / 2);
+    }
+  }
+  @media (min-width: 1900px) {
+    .result-card {
+      width: min(calc(100vw - 96px), 1560px);
+      margin-left: calc((100% - min(calc(100vw - 96px), 1560px)) / 2);
+    }
+  }
+  .result-head { padding: 18px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--border); }
+  .result-meta { min-width: 0; flex: 1 1 240px; }
+  .result-title-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .result-title { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { font-size: 12px; font-weight: 600; letter-spacing: .01em; padding: 3px 10px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+  .b-run { background: var(--accent-soft); color: var(--accent); }
+  .b-ok { background: var(--ok-soft); color: var(--ok); }
+  .b-err { background: var(--accent-soft); color: var(--accent); }
+  .result-url { display: block; margin-top: 4px; font-family: var(--font-mono); font-size: 12.5px; letter-spacing: -0.01em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .2s; }
+  .result-url:hover { color: var(--accent); }
+  .result-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .page-select {
+    height: 38px; max-width: 220px; border-radius: 10px; border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--ink); font-size: 13px; padding: 0 10px; cursor: pointer;
+  }
+
+  .progress-box { padding: 16px 22px 0; }
+  .phase-line { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; margin-bottom: 8px; }
+  .phase-line .ph { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .phase-line .pc { font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--muted); flex-shrink: 0; }
+  .track { height: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .fill { height: 100%; width: 0%; background: var(--accent-grad); border-radius: 999px; transition: width .35s var(--ease-out); }
+  .log-details { margin: 14px 22px 18px; }
+  .log-details summary { list-style: none; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; transition: color .2s; }
+  .log-details summary::-webkit-details-marker { display: none; }
+  .log-details summary:hover { color: var(--accent); }
+  .editor-label { font-size: 13px; font-weight: 700; margin-top: 14px; }
+  .editor-rows { display: grid; gap: 8px; margin-top: 8px; }
+  .edit-row { display: flex; gap: 8px; align-items: center; }
+  .edit-row input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); font-size: 13.5px; }
+  .edit-row input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+  .edit-row .edit-arrow { color: var(--muted); flex-shrink: 0; }
+  .editor-result { margin-top: 10px; font-size: 13.5px; line-height: 1.6; }
+  .console {
+    margin-top: 10px; max-height: 230px; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--console-bg); color: var(--console-ink); border-radius: 12px; padding: 13px 15px;
+    font-family: var(--font-mono); font-size: 12.5px; line-height: 1.65; letter-spacing: -0.01em;
+    border: 1px solid rgba(255,255,255,.05);
+  }
+  .log-line { display: flex; gap: 9px; margin-bottom: 4px; overflow-wrap: anywhere; }
+  .log-t { color: #6d6a78; flex-shrink: 0; }
+  .log-success { color: #6ee7a8; }
+  .log-warn { color: #fcd34d; }
+  .log-error { color: #fb7185; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 16px 22px 0; }
+  @media (min-width: 640px) { .stats-row { grid-template-columns: repeat(5, 1fr); } }
+  .stat-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0;
+    transition: transform .25s var(--ease-out), border-color .2s;
+  }
+  .stat-box .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); white-space: nowrap; font-weight: 600; }
+  .stat-box .v { font-family: var(--font-display); font-size: 19px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.022em; }
+  .stat-box .v small { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .stat-box.red .v { color: var(--accent); }
+
+  .alert { margin: 14px 22px 0; padding: 12px 14px; border-radius: 10px; font-size: 13.5px; overflow-wrap: anywhere; }
+  .alert-err { background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--ink); }
+  .alert-warn { background: var(--warn-soft); border: 1px solid rgba(180, 83, 9, .25); color: var(--ink); }
+  .alert summary { cursor: pointer; font-weight: 600; color: var(--warn); }
+  .alert ul { margin: 6px 0 0; padding-left: 16px; font-family: var(--font-mono); font-size: 12px; max-height: 120px; overflow: auto; color: var(--muted); }
+
+  .validation-box { margin: 14px 22px 0; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+  .validation-box.v-aprovado { border-color: rgba(21, 128, 61, .35); background: var(--ok-soft); }
+  .validation-box.v-atencao { border-color: rgba(180, 83, 9, .35); background: var(--warn-soft); }
+  .validation-box.v-reprovado { border-color: var(--accent-border); background: var(--accent-soft); }
+  .validation-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .validation-score { font-family: var(--font-display); font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+  .validation-score small { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .validation-title { font-weight: 700; font-size: 15px; }
+  .validation-summary { margin-top: 6px; font-size: 13.5px; color: var(--muted); line-height: 1.55; overflow-wrap: anywhere; }
+  .validation-counts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .validation-counts strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .validation-box details { margin-top: 10px; }
+  .validation-box summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  .validation-box ul { margin: 8px 0 0; padding-left: 16px; font-family: var(--font-mono); font-size: 12px; max-height: 180px; overflow: auto; color: var(--muted); }
+  .validation-box li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+  .studio-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 16px 22px 0; }
+  .seg { display: inline-flex; gap: 3px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .seg::-webkit-scrollbar { display: none; }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 500; letter-spacing: -0.008em;
+    padding: 7px 13px; border-radius: 8px; white-space: nowrap; flex-shrink: 0;
+    transition: color .18s, background-color .18s, transform .22s var(--ease-out);
+  }
+  .seg button:hover:not(:disabled) { color: var(--ink); }
+  .seg button.active { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,.08), inset 0 0 0 1px var(--border); }
+  .seg button:disabled { opacity: .4; }
+
+  .stage {
+    margin: 16px 0 0; padding: 18px; min-height: 360px; display: flex; justify-content: center; align-items: flex-start;
+    background-color: var(--stage-bg);
+    background-image: radial-gradient(var(--stage-dot) 1px, transparent 1px);
+    background-size: 18px 18px; border-top: 1px solid var(--border); min-width: 0;
+  }
+  .frame-viewport { width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-strong); background: #fff; box-shadow: 0 16px 36px -14px rgba(0,0,0,.28); position: relative; }
+  .frame-shell { width: 100%; transform-origin: top left; background: #fff; }
+  .frame-shell iframe { display: block; width: 100%; height: 680px; border: 0; background: #fff; }
+  .frame-shell img { display: block; width: 100%; height: auto; }
+  .full-scroll { width: 100%; max-height: 720px; overflow: auto; background: #fff; border-radius: 10px; border: 1px solid var(--border-strong); }
+  .full-scroll img { display: block; width: 100%; height: auto; }
+  .file-list { width: 100%; max-height: 640px; overflow: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px; font-family: var(--font-mono); font-size: 12.5px; letter-spacing: -0.01em; }
+  .file-row { display: flex; justify-content: space-between; gap: 14px; padding: 8px 10px; border-radius: 8px; transition: background-color .15s, transform .2s; }
+  .file-row:nth-child(odd) { background: var(--surface); }
+  .file-row:hover { background: var(--accent-soft); }
+  .file-row .p { overflow-wrap: anywhere; min-width: 0; }
+  .file-row .s { color: var(--muted); flex-shrink: 0; font-size: 12px; }
+  .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Seções ---------- */
+  .section { margin-top: clamp(36px, 4.5vw, 52px); scroll-margin-top: 98px; }
+  .section h2 { margin: 0 0 18px; font-family: var(--font-display); font-size: clamp(22px, 2.4vw, 28px); font-weight: 700; line-height: 1.22; letter-spacing: -0.028em; text-wrap: balance; }
+  .section-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .section-head-row h2 { margin: 0; }
+  .link-btn {
+    background: none; border: 0; padding: 6px 10px; font-size: 13.5px; font-weight: 600; color: var(--muted);
+    border-radius: 8px; transition: color .2s, background-color .2s, transform .2s var(--ease-out);
+  }
+
+  .features { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 620px) { .features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 820px) { .features { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .feature { padding: 24px 22px; border-radius: 16px; }
+  .icon-tile {
+    width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent); margin-bottom: 18px;
+    border: 1px solid rgba(200, 16, 46, 0.10);
+    transition: transform .38s var(--ease-spring), background-color .25s, color .25s, box-shadow .3s;
+  }
+  .feature h3 { margin: 0 0 9px; font-family: var(--font-display); font-size: 17px; font-weight: 700; line-height: 1.32; letter-spacing: -0.02em; text-wrap: balance; }
+  .feature p { margin: 0; font-size: 14.5px; font-weight: 400; line-height: 1.66; color: var(--muted); text-wrap: pretty; }
+
+  .capture-card { padding: clamp(20px, 3vw, 28px); }
+  .card-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .card-title-row > svg {
+    color: var(--accent); width: 20px; height: 20px;
+    transition: transform .38s var(--ease-spring);
+  }
+  .card-title-row h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 700; line-height: 1.32; letter-spacing: -0.02em; }
+  .capture-card > p { margin: 0 0 20px; font-size: 15px; font-weight: 400; line-height: 1.68; color: var(--muted); text-wrap: pretty; }
+  .capture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .capture-actions .btn { border-radius: 999px; height: 46px; font-size: 14.5px; padding: 0 22px; }
+  .capture-actions .btn-bookmark { border-radius: 12px; height: 48px; cursor: grab; }
+  .capture-actions .btn-bookmark:active { cursor: grabbing; }
+  .ext-alt { margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--border-strong); font-size: 13.5px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .ext-alt a, .ext-alt button {
+    color: var(--accent); font-weight: 600; background: none; border: 0; padding: 0; font-size: 13.5px; cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px; transition: opacity .2s, transform .2s;
+    display: inline-block;
+  }
+
+  /* ---------- Histórico ---------- */
+  .empty-history {
+    border: 2px dashed var(--border-strong); border-radius: 16px; padding: 34px 22px;
+    text-align: center; background: transparent; transition: border-color .25s, background-color .25s;
+  }
+  .empty-history strong { display: block; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.018em; margin-bottom: 6px; }
+  .empty-history span { display: block; font-size: 14.5px; color: var(--muted); max-width: 40ch; margin-inline: auto; line-height: 1.6; }
+  .history-list { display: grid; gap: 10px; }
+  .history-item { padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-radius: 14px; }
+  .hi-info { min-width: 0; flex: 1 1 240px; }
+  .hi-title { font-family: var(--font-display); font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.018em; }
+  .hi-url { font-family: var(--font-mono); font-size: 12.5px; letter-spacing: -0.01em; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+  .hi-meta { font-size: 13px; color: var(--muted); margin-top: 5px; }
+  .hi-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  .info-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 760px) { .info-grid { grid-template-columns: 1fr 1fr; } }
+  .info-card { padding: 24px 22px; border-radius: 16px; }
+  .info-card ol, .info-card ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14.5px; font-weight: 400; line-height: 1.68; text-wrap: pretty; }
+  .info-card li { transition: color .2s, transform .25s var(--ease-out); }
+  .info-card li + li { margin-top: 10px; }
+  .info-card li::marker { color: var(--ink-soft); font-weight: 700; }
+  .info-card ul { list-style: none; padding-left: 0; }
+  .info-card ul li { position: relative; padding-left: 16px; }
+  .info-card ul li::before { content: ""; position: absolute; left: 0; top: .66em; width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); transition: background-color .2s; }
+
+  footer { margin-top: 40px; border-top: 1px solid var(--border); padding: 26px 0 76px; }
+  .foot-line { display: flex; align-items: flex-start; justify-content: center; gap: 10px; text-align: left; font-size: 14px; color: var(--muted); line-height: 1.65; }
+  .foot-line svg { color: var(--accent); margin-top: 3px; width: 16px; height: 16px; }
+  .foot-line strong { color: var(--ink); font-weight: 700; }
+  .foot-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .foot-bar strong { color: var(--ink); font-weight: 700; }
+  .foot-bar .foot-code { font-family: var(--font-mono); color: var(--accent); font-weight: 600; }
+  @media (max-width: 640px) { .foot-bar { flex-direction: column; align-items: flex-start; } }
+
+  /* ---------- Voltar ao topo ---------- */
+  .to-top {
+    position: fixed; right: clamp(16px, 3vw, 32px); bottom: 26px; z-index: 55;
+    width: 50px; height: 50px; border-radius: 15px; display: grid; place-items: center;
+    background: var(--card); color: var(--ink); border: 1.5px solid var(--border-strong);
+    box-shadow: 0 12px 30px -8px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255,255,255,.06);
+    opacity: 0; transform: translate3d(0, 16px, 0) scale(.92); pointer-events: none;
+    transition: opacity .28s ease, transform .32s var(--ease-spring), border-color .2s, color .2s, box-shadow .28s;
+  }
+  .to-top svg { transition: transform .3s var(--ease-spring); }
+  .to-top.visible { opacity: 1; transform: translate3d(0, 0, 0) scale(1); pointer-events: auto; }
+  .to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* ---------- Toast & Modais ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; z-index: 130; transform: translate3d(-50%, 16px, 0);
+    max-width: min(92vw, 500px); padding: 12px 20px; border-radius: 999px;
+    background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 600; text-align: center;
+    box-shadow: 0 14px 34px rgba(0,0,0,.28); opacity: 0; pointer-events: none;
+    transition: opacity .24s ease, transform .28s var(--ease-out);
+  }
+  .toast.show { opacity: 1; transform: translate3d(-50%, 0, 0); }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 120; background: rgba(8, 8, 12, .64);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    display: grid; place-items: center; padding: 16px;
+  }
+  .modal {
+    width: min(100%, 640px); max-height: 88dvh; display: flex; flex-direction: column;
+    background: var(--card); border: 1px solid var(--border-strong); border-radius: 18px; overflow: hidden;
+    box-shadow: 0 34px 90px rgba(0,0,0,.38);
+  }
+  .modal-wide { width: min(100%, 1040px); }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .modal-head h3 { margin: 0; font-family: var(--font-display); font-size: 16.5px; font-weight: 700; letter-spacing: -0.018em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .modal-body { padding: 20px; overflow-y: auto; }
+  .modal-body p { margin: 0 0 14px; font-size: 14.5px; color: var(--muted); line-height: 1.66; text-wrap: pretty; }
+  .paste-area {
+    width: 100%; min-height: 190px; resize: vertical; border-radius: 12px; padding: 13px 14px;
+    background: var(--field-bg); border: 1.5px solid var(--border); color: var(--ink);
+    font-family: var(--font-mono); font-size: 12.5px; letter-spacing: -0.01em; outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .paste-area:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
+  .token-row { display: flex; gap: 10px; margin: 10px 0 16px; }
+  .token-row input {
+    flex: 1; min-width: 0; height: 44px; padding: 0 13px; border-radius: 10px;
+    background: var(--field-bg); border: 1px solid var(--border-strong); color: var(--ink);
+    font-family: var(--font-mono); font-size: 12.5px; letter-spacing: -0.01em; outline: none;
+  }
+  .code-view { margin: 0; padding: 20px; overflow: auto; flex: 1; min-height: 0; background: var(--console-bg); color: var(--console-ink); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.65; letter-spacing: -0.01em; white-space: pre; }
+
+  /* ---------- Movimentos de hover em TODOS os elementos interativos (somente mouse real) ---------- */
+  @media (hover: hover) and (pointer: fine) {
+    .brand:hover .avatar { transform: translateY(-1px) scale(1.04); }
+    .brand:hover .brand-name, .brand:hover .brand-sub { color: var(--accent); }
+
+    .header-nav a:hover { color: var(--ink); background: var(--surface); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+    .header-nav a.active:hover { color: var(--accent); background: var(--accent-soft); }
+
+    .theme-btn:hover { transform: translateY(-2px); border-color: var(--accent-border); box-shadow: 0 8px 20px -8px rgba(200,16,46,.3); color: var(--accent); }
+    .theme-btn:hover .icon-moon { transform: rotate(-18deg) scale(1.1); }
+    .theme-btn:hover .icon-sun { transform: rotate(45deg) scale(1.1); }
+
+    .btn:hover:not(:disabled)::before { transform: translateX(420%) skewX(-22deg); }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-3px); filter: brightness(1.06) saturate(1.08);
+      box-shadow: var(--accent-glow-hover), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -2px 0 rgba(0,0,0,.16);
+    }
+    .btn-primary:hover:not(:disabled) svg { transform: translateX(3px) scale(1.06); }
+    .btn-bookmark:hover svg { transform: rotate(90deg) scale(1.12) !important; }
+    .btn-outline:hover:not(:disabled) {
+      transform: translateY(-3px); border-color: var(--accent-border); color: var(--accent);
+      box-shadow: 0 12px 24px -10px rgba(200,16,46,.28), var(--shadow-sm);
+    }
+    .btn-outline:hover:not(:disabled) svg { transform: scale(1.12) rotate(-4deg); }
+    .btn-soft:hover:not(:disabled) {
+      transform: translateY(-3px); box-shadow: 0 12px 24px -10px rgba(200,16,46,.35);
+      filter: brightness(1.03);
+    }
+
+    .url-input:hover:not(:focus) { border-color: var(--border-strong); background: var(--card); }
+
+    .opt-card:hover { transform: translateY(-4px); border-color: var(--accent-border); box-shadow: var(--shadow-hover); }
+    .opt-card:hover::after { transform: scale(1.12); border-color: var(--accent-border); }
+    .opt-card:has(input:checked):hover::after { transform: scale(1.14) rotate(-6deg); }
+
+    .switch-card:hover { transform: translateY(-4px); border-color: var(--accent-border); box-shadow: var(--shadow-hover); }
+    .switch-card:hover .switch-track { box-shadow: 0 0 0 4px var(--accent-ring); }
+
+    .pill:hover { transform: translateY(-3px); border-color: var(--accent-border); color: var(--accent); box-shadow: 0 10px 20px -10px rgba(200,16,46,.3); }
+    .chip:hover { transform: translateY(-2px); border-color: var(--accent-border); color: var(--accent); background: var(--accent-soft); box-shadow: 0 6px 14px -6px rgba(200,16,46,.25); }
+
+    .more-opts summary:hover { color: var(--accent); background: var(--accent-soft); transform: translateX(3px); }
+    .mini-check:hover { transform: translateY(-2px); border-color: var(--accent-border); background: var(--card); }
+
+    .spotlight:hover::before { opacity: 1; }
+    .feature:hover { transform: translateY(-6px); border-color: var(--accent-border); box-shadow: var(--shadow-hover); }
+    .feature:hover .icon-tile {
+      transform: translateY(-2px) rotate(-8deg) scale(1.1);
+      background: #c8102e; color: #fff; box-shadow: 0 10px 22px -8px rgba(200,16,46,.55);
+    }
+
+    .capture-card:hover, .info-card:hover { transform: translateY(-4px); border-color: var(--accent-border); box-shadow: var(--shadow-hover); }
+    .capture-card:hover .card-title-row > svg, .info-card:hover .card-title-row > svg { transform: rotate(-10deg) scale(1.18); }
+    .ext-alt a:hover, .ext-alt button:hover { transform: translateY(-1px); opacity: .85; }
+
+    .info-card li:hover { color: var(--ink); transform: translateX(4px); }
+    .info-card ul li:hover::before { background: var(--accent); }
+
+    .history-item:hover { transform: translateY(-3px); border-color: var(--accent-border); box-shadow: var(--shadow-hover); }
+    .empty-history:hover { border-color: var(--accent-border); background: var(--card); }
+    .link-btn:hover { color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+
+    .stat-box:hover { transform: translateY(-3px); border-color: var(--accent-border); }
+    .seg button:hover:not(:disabled):not(.active) { transform: translateY(-1px); color: var(--accent); }
+
+    .to-top.visible:hover {
+      transform: translate3d(0, -5px, 0) scale(1.05); color: #fff; background: var(--accent-grad);
+      border-color: transparent; box-shadow: var(--accent-glow-hover);
+    }
+    .to-top.visible:hover svg { transform: translateY(-3px); }
+  }
+
+  /* Reveal sutil abaixo da dobra (anti-FOUC) */
+  .will-reveal { opacity: 0; transform: translate3d(0, 16px, 0); will-change: opacity, transform; }
+  .will-reveal.in-view {
+    opacity: 1; transform: translate3d(0, 0, 0);
+    transition: opacity .55s var(--ease-out) var(--d, 0ms), transform .55s var(--ease-out) var(--d, 0ms);
+  }
+
+  @media (max-width: 619px) {
+    .wrap { width: min(100% - 28px, 920px); }
+    .header-inner { height: 72px; }
+    .avatar { width: 56px; height: 57px; }
+    .brand { gap: 9px; }
+    .brand-name { font-size: 17px; }
+    .brand-sub { font-size: 11px; }
+    .theme-btn { height: 38px; padding: 0 13px; font-size: 13px; }
+    .cloner-card { padding: 18px 16px; border-radius: 16px; }
+    .url-row .btn-primary { width: 100%; }
+    .result-actions { width: 100%; }
+    .result-actions .btn { flex: 1 1 auto; }
+    .page-select { max-width: 100%; flex: 1 1 100%; }
+    .result-head, .studio-bar { padding-inline: 14px; }
+    .stats-row { padding-inline: 14px; }
+    .progress-box { padding-inline: 14px; }
+    .log-details { margin-inline: 14px; }
+    .alert { margin-inline: 14px; }
+    .stage { padding: 10px; }
+    .frame-shell iframe { height: 500px; }
+    .capture-actions { flex-direction: column; align-items: stretch; }
+    .capture-actions .btn { width: 100%; }
+    .to-top { width: 44px; height: 44px; bottom: 16px; border-radius: 13px; }
+    .toast { bottom: 70px; border-radius: 14px; }
+    .opt-card { padding: 14px 40px 14px 15px; }
+    .switch-card { padding: 15px; }
+  }
+  @media (max-width: 380px) {
+    .avatar { width: 52px; height: 53px; }
+    .brand-name { font-size: 16px; }
+    .brand-sub { font-size: 10.5px; }
+    .pill { padding: 0 15px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+    .btn::before, .spotlight::before { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- MENU FIXO -->
+<header class="site-header" id="siteHeader">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="DevFeraBoy — voltar ao início">
+      <span class="avatar"><img src="/static/devferaboy-logo.webp?v=20261207-logo" alt="Logo DevFeraBoy" width="67" height="68" fetchpriority="high" decoding="async" /></span>
+      <span class="brand-text">
+        <span class="brand-name">DevFeraBoy <span class="brand-code" aria-hidden="true">&lt;/&gt;</span></span>
+        <span class="brand-sub">Clonador de Páginas</span>
+      </span>
+    </a>
+
+    <nav class="header-nav" aria-label="Seções da página">
+      <a href="#clonar" data-spy="clonar" class="active">Clonar</a>
+      <a href="#recursos" data-spy="recursos">Recursos</a>
+      <a href="#capturar" data-spy="capturar">Capturar aba</a>
+      <a href="#historico" data-spy="historico">Histórico</a>
+    </nav>
+
+    <button type="button" class="theme-btn" id="themeToggle" aria-label="Alternar entre modo claro e escuro" aria-pressed="false">
+      <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+      <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      <span id="themeLabel">Escuro</span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap" id="top">
+  <!-- HERO -->
+  <section class="hero" id="clonar" style="scroll-margin-top:84px;">
+    <h1>Qualquer página.<br /><span class="red">Sua, offline,</span> em segundos.</h1>
+    <p>
+      Cole a URL e receba o site inteiro empacotado: HTML, CSS, JavaScript, imagens e fontes, com os links
+      reescritos pra funcionar sem internet. Agora com limpeza de banners de cookies, modos de JavaScript,
+      mini-sites de até 10 páginas e captura de abas com login.
+    </p>
+  </section>
+
+  <!-- FORMULÁRIO PRINCIPAL -->
+  <form class="card cloner-card" id="cloneForm" novalidate>
+    <label class="field-label" for="urlInput">URL da página</label>
+    <div class="url-row">
+      <input class="url-input" id="urlInput" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://exemplo.com.br/pagina" required />
+      <button type="submit" class="btn btn-primary" id="submitBtn">
+        <span id="submitLabel">Clonar página</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+
+    <details class="more-opts" id="queueOpts">
+      <summary>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        Fila de URLs (uma por linha, até 10)
+      </summary>
+      <label class="field-label" for="queueInput" style="margin-top:10px;">URLs da fila</label>
+      <textarea class="paste-area" id="queueInput" spellcheck="false" style="min-height:96px;" placeholder="https://site1.com.br/&#10;https://site2.com.br/pagina&#10;https://site3.com.br/"></textarea>
+      <p class="hint">Se preencher a fila, o Clonar clona uma URL de cada vez, na ordem, com as opções abaixo. Cada clone vira um ZIP separado no histórico. Deixe vazio para clonar só a URL acima.</p>
+      <div class="hidden" id="queueBox" aria-live="polite">
+        <div class="field-label" style="margin-top:12px;">Fila de clonagem</div>
+        <ul id="queueList" style="margin:0; padding-left:18px; line-height:1.7; font-size:13.5px;"></ul>
+      </div>
+    </details>
+
+    <div class="group" role="radiogroup" aria-label="Formato de saída">
+      <span class="field-label">Formato de saída</span>
+      <div class="opt-grid cols-2">
+        <label class="opt-card">
+          <input type="radio" name="output_format" value="zip" checked />
+          <strong>ZIP estruturado</strong>
+          <span>index.html + assets/ + README.md + LICENSE</span>
+        </label>
+        <label class="opt-card">
+          <input type="radio" name="output_format" value="single" />
+          <strong>Arquivo único</strong>
+          <span>Um .html só, com CSS/JS/imagens embutidos</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="group" role="radiogroup" aria-label="JavaScript do clone">
+      <span class="field-label">JavaScript do clone</span>
+      <div class="opt-grid cols-3">
+        <label class="opt-card">
+          <input type="radio" name="js_mode" value="safe" checked />
+          <strong>Só interações locais</strong>
+          <span>Mantém menus e abas da página; remove rastreadores e scripts externos.</span>
+        </label>
+        <label class="opt-card">
+          <input type="radio" name="js_mode" value="full" />
+          <strong>Completo</strong>
+          <span>Todo o JS original, inclusive de terceiros. Frameworks podem tentar reconectar.</span>
+        </label>
+        <label class="opt-card">
+          <input type="radio" name="js_mode" value="none" />
+          <strong>Sem JavaScript</strong>
+          <span>Remove todos os scripts. O mais leve e previsível, mas perde interações.</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="group opt-grid cols-2">
+      <label class="switch-card spotlight">
+        <div>
+          <strong>Limpeza da captura</strong>
+          <span class="desc">Esconde banners de cookies/LGPD (OneTrust, Cookiebot…), modais abertos e congela animações no estado final.</span>
+        </div>
+        <span class="switch-label">
+          <input type="checkbox" class="switch-input" id="optSanitize" checked />
+          <span class="switch-track"><span class="switch-knob"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span>
+        </span>
+      </label>
+      <label class="switch-card spotlight">
+        <div>
+          <strong>Otimizar saída</strong>
+          <span class="desc">Remove regras de CSS que a página não usa e resíduos de hidratação de framework. Clone mais leve e fácil de editar.</span>
+        </div>
+        <span class="switch-label">
+          <input type="checkbox" class="switch-input" id="optOptimize" />
+          <span class="switch-track"><span class="switch-knob"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span>
+        </span>
+      </label>
+    </div>
+
+    <details class="more-opts" id="moreOpts">
+      <summary>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        Mais opções de captura
+      </summary>
+      <div class="more-grid">
+        <select class="mini-select" id="optEngine" aria-label="Motor de captura" style="grid-column: 1 / -1;">
+          <option value="browser" selected>Motor: Chromium real (recomendado — renderiza JS, PNG e PDF)</option>
+          <option value="fast">Motor: HTTP rápido (sem navegador — páginas simples)</option>
+        </select>
+        <label class="mini-check"><input type="checkbox" id="optScroll" checked /> Auto-scroll para lazy-load</label>
+        <label class="mini-check"><input type="checkbox" id="optIframes" checked /> Embeds viram cartões (YouTube/Maps)</label>
+        <label class="mini-check"><input type="checkbox" id="optReference" checked /> PNG página inteira + PDF no ZIP</label>
+        <label class="mini-check"><input type="checkbox" id="optMedia" /> Baixar vídeos e áudio (até 25 MB)</label>
+        <label class="mini-check" style="grid-column: 1 / -1;"><input type="checkbox" id="optValidate" checked /> Validar clone automaticamente (referências quebradas, console, rede externa e visual; gera validacao.json)</label>
+        <label class="mini-check" style="grid-column: 1 / -1;"><input type="checkbox" id="optSamePath" /> No mini-site, seguir apenas links dentro do caminho inicial</label>
+      </div>
+    </details>
+
+    <div class="group" role="radiogroup" aria-label="Páginas do mesmo domínio">
+      <span class="field-label">Páginas do mesmo domínio</span>
+      <div class="pill-row">
+        <label class="pill"><input type="radio" name="max_pages" value="1" checked />1 página</label>
+        <label class="pill"><input type="radio" name="max_pages" value="3" />3 páginas</label>
+        <label class="pill"><input type="radio" name="max_pages" value="5" />5 páginas</label>
+        <label class="pill"><input type="radio" name="max_pages" value="10" />10 páginas</label>
+      </div>
+      <p class="hint">Acima de 1, sigo os links internos do mesmo domínio e reescrevo a navegação entre as páginas clonadas (ex.: Início + Sobre + Contato).</p>
+    </div>
+
+    <div class="examples">
+      <span>Testar com:</span>
+      <button type="button" class="chip" data-example="https://example.com/">example.com</button>
+      <button type="button" class="chip" data-example="https://getbootstrap.com/">getbootstrap.com</button>
+    </div>
+  </form>
+
+  <!-- RESULTADO / PRÉVIA AO VIVO -->
+  <section class="card result-card hidden" id="resultCard" aria-live="polite" aria-label="Resultado da clonagem">
+    <div class="result-head">
+      <div class="result-meta">
+        <div class="result-title-row">
+          <span class="badge b-run" id="statusBadge">Clonando</span>
+          <h2 class="result-title" id="resultTitle">Preparando captura…</h2>
+        </div>
+        <a class="result-url" id="resultUrl" href="#" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <div class="result-actions" id="resultActions" style="visibility:hidden;">
+        <select class="page-select hidden" id="pageSelect" aria-label="Página do mini-site"></select>
+        <button type="button" class="btn btn-outline btn-sm" id="viewHtmlBtn">&lt;/&gt; HTML</button>
+        <a class="btn btn-outline btn-sm hidden" id="pdfBtn" href="#" target="_blank" rel="noopener noreferrer">PDF</a>
+        <a class="btn btn-outline btn-sm" id="openTabBtn" href="#" target="_blank" rel="noopener noreferrer">Abrir ↗</a>
+        <a class="btn btn-outline btn-sm" id="wordpressBtn" href="#" download title="ZIP com subpasta para a hospedagem e template para tema filho">Exportar para WordPress</a>
+        <a class="btn btn-outline btn-sm" id="altDownloadBtn" href="#" download>ZIP</a>
+        <a class="btn btn-primary btn-sm" id="mainDownloadBtn" href="#" download style="height:34px; padding:0 14px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>
+          <span id="mainDownloadLabel">Baixar ZIP</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="progress-box" id="progressBox">
+      <div class="phase-line"><span class="ph" id="phaseLabel">Validando URL…</span><span class="pc" id="pctLabel">0%</span></div>
+      <div class="track"><div class="fill" id="barFill"></div></div>
+      <div class="phase-line" style="margin-top:6px; margin-bottom:0; font-size:11.5px; color:var(--muted);">
+        <span id="assetCounter">assets 0 / 0</span>
+        <button type="button" class="link-btn" id="cancelBtn" style="color:var(--accent); padding:0;">Cancelar</button>
+      </div>
+    </div>
+
+    <details class="log-details" id="logDetails" open>
+      <summary>Atividade da captura</summary>
+      <div class="console" id="console" role="log" aria-label="Log da captura"></div>
+    </details>
+
+    <div class="stats-row hidden" id="statsRow">
+      <div class="stat-box"><div class="k">Páginas</div><div class="v" id="stPages">1</div></div>
+      <div class="stat-box"><div class="k">Arquivos</div><div class="v" id="stFiles">0</div></div>
+      <div class="stat-box"><div class="k">Pacote ZIP</div><div class="v" id="stZip">—</div></div>
+      <div class="stat-box"><div class="k">Tempo</div><div class="v" id="stTime">—</div></div>
+      <div class="stat-box red"><div class="k">CSS podado</div><div class="v" id="stCss">—</div></div>
+    </div>
+
+    <div class="alert alert-err hidden" id="errorBox"></div>
+    <details class="alert alert-warn hidden" id="warnBox">
+      <summary id="warnSummary">Avisos</summary>
+      <ul id="warnList"></ul>
+    </details>
+
+    <div class="alert hidden" id="retryBox" style="margin-top:12px;">
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" id="retryFailedBtn">Tentar de novo só o que falhou</button>
+        <span class="hint" style="margin:0;">Baixa de novo apenas os recursos que falharam, sem recapturar a página.</span>
+      </div>
+      <div class="hint hidden" id="retryResult" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="validation-box hidden" id="validationBox" aria-label="Relatório de validação do clone"></div>
+
+    <details class="log-details hidden" id="editorBox" aria-label="Editor pós-clone">
+      <summary>Editar textos e links do clone</summary>
+      <p class="hint" style="margin-top:8px;">Personalize o clone antes de baixar ou exportar: troque nome da empresa, telefone/WhatsApp, preços e links. Aplica nas páginas do clone e reempacota o ZIP. Textos dentro de scripts não são alterados.</p>
+      <div class="editor-label">Textos</div>
+      <div class="editor-rows" id="textEditRows"></div>
+      <button type="button" class="link-btn" id="addTextEditBtn" style="color:var(--accent); padding:4px 0;">+ outra troca de texto</button>
+      <div class="editor-label">Links</div>
+      <div class="editor-rows" id="linkEditRows"></div>
+      <button type="button" class="link-btn" id="addLinkEditBtn" style="color:var(--accent); padding:4px 0;">+ outra troca de link</button>
+      <div style="margin-top:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="applyEditsBtn">Aplicar edições</button>
+        <span class="hint" style="margin:0;">Depois de aplicar, baixe o ZIP ou exporte para WordPress já personalizado.</span>
+      </div>
+      <div class="editor-result hidden" id="editorResult"></div>
+    </details>
+
+    <div id="studioWrap" class="hidden" style="padding-top:2px;">
+      <div class="studio-bar">
+        <div class="seg" id="modeSeg" role="tablist" aria-label="Visualização">
+          <button type="button" class="active" data-mode="clone">Prévia do clone</button>
+          <button type="button" data-mode="original" id="modeOriginalBtn">Captura original</button>
+          <button type="button" data-mode="fullpage" id="modeFullBtn">Página inteira</button>
+          <button type="button" data-mode="files">Arquivos</button>
+        </div>
+        <div class="seg" id="vpSeg" aria-label="Largura da prévia">
+          <button type="button" class="active" data-vp="1440">Desktop</button>
+          <button type="button" data-vp="768">768px</button>
+          <button type="button" data-vp="390">390px</button>
+          <button type="button" data-vp="100%">Ajustar</button>
+          <button type="button" id="reloadFrameBtn" title="Recarregar prévia" aria-label="Recarregar prévia">↻</button>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <div class="frame-viewport" id="frameViewport">
+          <div class="frame-shell" id="frameShell">
+            <iframe id="previewFrame" title="Prévia da página clonada" referrerpolicy="no-referrer" sandbox="allow-same-origin"></iframe>
+          </div>
+        </div>
+        <div class="frame-viewport hidden" id="thumbViewport"><img id="thumbImg" alt="Captura original da página" /></div>
+        <div class="full-scroll hidden" id="fullViewport"><img id="fullImg" alt="Captura integral da página inicial" loading="lazy" /></div>
+        <div class="file-list hidden" id="filesViewport"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- O QUE O CLONE FAZ POR VOCÊ -->
+  <section class="section" id="recursos">
+    <h2>O que o clone faz por você</h2>
+    <div class="features">
+      <article class="card feature spotlight" data-reveal style="--d:0ms">
+        <div class="icon-tile"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="M7 10.5 17 15"/></svg></div>
+        <h3>Captura limpa</h3>
+        <p>Banners de cookies e LGPD, modais abertos e menus congelados são escondidos, e as animações param no estado final — nada de submenu tampando o conteúdo.</p>
+      </article>
+      <article class="card feature spotlight" data-reveal style="--d:60ms">
+        <div class="icon-tile"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3>JS sob o seu controle</h3>
+        <p>Três modos: completo, só interações locais (sem Analytics, Pixel ou Hotjar) ou sem JavaScript nenhum. Você escolhe o equilíbrio entre fidelidade e leveza.</p>
+      </article>
+      <article class="card feature spotlight" data-reveal style="--d:120ms">
+        <div class="icon-tile"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></svg></div>
+        <h3>Mini-site inteiro</h3>
+        <p>Clone até 10 páginas do mesmo domínio de uma vez. Os links internos são reescritos e a navegação funciona entre os arquivos locais.</p>
+      </article>
+      <article class="card feature spotlight" data-reveal style="--d:0ms">
+        <div class="icon-tile"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4 5 5L9 20l-5-5L15 4Z"/><path d="m13 6 5 5"/><path d="M6 3v3M4.5 4.5h3M19 15v4M17 17h4M4 14v2M3 15h2"/></svg></div>
+        <h3>Captura da sua aba</h3>
+        <p>Página com login, CAPTCHA ou Cloudflare? O bookmarklet ou a extensão captura a aba que você já está vendo, na sua sessão, e o pacote é montado aqui.</p>
+      </article>
+      <article class="card feature spotlight" data-reveal style="--d:60ms">
+        <div class="icon-tile"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg></div>
+        <h3>Saída otimizada</h3>
+        <p>Modo opcional que poda o CSS que a página nunca usa (preservando media queries, <code>:hover</code> e menus ocultos) e limpa resíduos de hidratação do HTML.</p>
+      </article>
+      <article class="card feature spotlight" data-reveal style="--d:120ms">
+        <div class="icon-tile"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10M17 9h.01"/></svg></div>
+        <h3>Embeds viram cartões</h3>
+        <p>YouTube, Maps e widgets não funcionam offline — viram um cartão com a capa (quando há) e o link pro conteúdo original.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- CAPTURAR ESTA ABA -->
+  <section class="section" id="capturar">
+    <div class="card capture-card spotlight" data-reveal>
+      <div class="card-title-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <h3>Capturar esta aba</h3>
+      </div>
+      <p>
+        Para páginas com login, CAPTCHA ou proteção anti-bot, o servidor não entra — mas o seu navegador já está dentro.
+        Arraste o botão abaixo para a sua barra de favoritos; na página que você quer clonar, clique nele: o HTML já
+        renderizado é copiado. Depois cole aqui e eu baixo os arquivos e monto o pacote.
+      </p>
+      <div class="capture-actions">
+        <a class="btn btn-primary btn-bookmark" id="bookmarkletBtn" href="#" draggable="true" title="Arraste para a sua barra de favoritos">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg>
+          Capturar esta aba
+        </a>
+        <button type="button" class="btn btn-outline" id="copyBookmarkletBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copiar o código
+        </button>
+        <button type="button" class="btn btn-outline" id="openPasteBtn">Já capturei — colar o HTML</button>
+      </div>
+      <div class="ext-alt">
+        <span>Prefere capturar em 1 clique e abrir direto aqui?</span>
+        <a href="/extension.zip" download>Baixar extensão (.zip)</a>
+        <button type="button" id="openExtTokenBtn">Ver token da extensão</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- HISTÓRICO -->
+  <section class="section" id="historico">
+    <div class="section-head-row">
+      <h2>Histórico de clones</h2>
+      <button type="button" class="link-btn hidden" id="clearHistoryBtn">Limpar histórico</button>
+    </div>
+    <div class="empty-history" id="historyEmpty">
+      <strong>Nenhum clone ainda</strong>
+      <span>Cole uma URL acima e clique em “Clonar página”. Seus clones vão aparecer aqui.</span>
+    </div>
+    <div class="history-list hidden" id="historyList"></div>
+    <p class="hint" style="margin-top:10px;">
+      O histórico guarda só o registro (URL, data e tamanho) no seu navegador. Enquanto o clone estiver no servidor (até 3h),
+      dá para abrir e baixar de novo; depois disso, use “Clonar de novo”.
+    </p>
+  </section>
+
+  <!-- COMO FUNCIONA & LIMITES -->
+  <section class="section">
+    <div class="info-grid">
+      <div class="card info-card spotlight" data-reveal>
+        <div class="card-title-row">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14.5 14.5 0 0 1 3.8 9.5 14.5 14.5 0 0 1-3.8 9.5 14.5 14.5 0 0 1-3.8-9.5A14.5 14.5 0 0 1 12 2.5z"/></svg>
+          <h3>Como funciona</h3>
+        </div>
+        <ol>
+          <li>Você cola a URL de uma página pública (ou captura a aba com o bookmarklet / extensão).</li>
+          <li>Eu baixo o HTML e os arquivos ligados a ele — inclusive os referenciados dentro do CSS — e, se você pedir, sigo os links internos do mesmo domínio.</li>
+          <li>Limpo banners e estados congelados, aplico o modo de JavaScript escolhido e reescrevo todos os links para caminhos locais.</li>
+          <li>Você baixa o ZIP organizado (com README.md e LICENSE) ou um HTML único com tudo embutido.</li>
+        </ol>
+      </div>
+      <div class="card info-card spotlight" data-reveal style="--d:70ms">
+        <div class="card-title-row">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4 5 5-11 11H4v-5L15 4Z"/><path d="m13 6 5 5M5 3v4M3 5h4M19 16v4M17 18h4"/></svg>
+          <h3>Limites honestos</h3>
+        </div>
+        <ul>
+          <li>Nenhum clonador copia 100% sem erro — confira sempre a prévia.</li>
+          <li>Funciona melhor em landing pages e sites estáticos.</li>
+          <li>Login, Cloudflare e JavaScript pesado: use a captura da aba, que roda na sua sessão.</li>
+          <li>Vídeos e mapas incorporados viram cartões com link — não dá pra embutir o serviço de outro site offline.</li>
+          <li>Limites por clone: até 15 páginas na API (10 nos botões), 2.000 arquivos, 25 MB por arquivo.</li>
+          <li>Use para estudar, migrar o seu próprio site ou como base — não para publicar o site de outra pessoa como se fosse seu.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-bar">
+    <span>© 2026 · todos os direitos reservados · versão v1.0</span>
+    <span>desenvolvido com excelência e atenção a cada detalhe por <strong>DevFeraBoy</strong> <span class="foot-code">&lt;/&gt;</span></span>
+  </div>
+</footer>
+
+<!-- BOTÃO VOLTAR AO TOPO -->
+<button type="button" class="to-top" id="toTopBtn" aria-label="Voltar ao topo" title="Voltar ao topo">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+</button>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- MODAL: COLAR HTML DO BOOKMARKLET -->
+<div class="modal-backdrop hidden" id="pasteModal" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="pasteTitle">Montar pacote do HTML capturado</h3>
+      <button type="button" class="btn btn-outline btn-sm" data-close-modal>Fechar ✕</button>
+    </div>
+    <form class="modal-body" id="pasteForm">
+      <p>Cole abaixo o conteúdo copiado pelo bookmarklet (ou qualquer HTML da página) e informe a URL original para eu localizar os arquivos.</p>
+      <label class="field-label" for="pasteUrl">URL original da página</label>
+      <input class="url-input" id="pasteUrl" type="text" inputmode="url" spellcheck="false" placeholder="https://site-com-login.com/pagina" style="height:40px; margin-bottom:12px;" required />
+      <label class="field-label" for="pasteHtml">Conteúdo copiado / HTML</label>
+      <textarea class="paste-area" id="pasteHtml" spellcheck="false" placeholder='Cole aqui (Ctrl+V / Cmd+V) o que o bookmarklet copiou ou o código <!DOCTYPE html>...' required></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" class="btn btn-outline" data-close-modal>Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="pasteSubmitBtn" style="height:42px;">Montar clone</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: TOKEN DA EXTENSÃO -->
+<div class="modal-backdrop hidden" id="extModal" role="dialog" aria-modal="true" aria-labelledby="extTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="extTitle">Extensão do navegador (Chrome / Edge / Brave)</h3>
+      <button type="button" class="btn btn-outline btn-sm" data-close-modal>Fechar ✕</button>
+    </div>
+    <div class="modal-body">
+      <p>1. Baixe e extraia o <a href="/extension.zip" download style="color:var(--accent); font-weight:700; text-decoration:underline;">cloneagent-extension.zip</a>.<br />
+      2. Abra <code>chrome://extensions</code>, ative o <strong>Modo do desenvolvedor</strong> → <strong>Carregar sem compactação</strong> e escolha a pasta extraída.<br />
+      3. No popup da extensão, use o servidor <code>http://localhost:8000</code> e cole este token:</p>
+      <div class="token-row">
+        <input id="tokenInput" type="text" readonly value="Carregando…" aria-label="Token da extensão" />
+        <button type="button" class="btn btn-soft btn-sm" id="copyTokenBtn" style="height:38px;">Copiar</button>
+      </div>
+      <p style="margin:0; font-size:12px;">O token fica salvo apenas no seu navegador e autoriza o envio do HTML da aba ao seu CloneAgent local.</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CÓDIGO HTML -->
+<div class="modal-backdrop hidden" id="htmlModal" role="dialog" aria-modal="true" aria-labelledby="htmlModalTitle">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3 id="htmlModalTitle">index.html</h3>
+      <div style="display:flex; gap:6px; flex-shrink:0;">
+        <button type="button" class="btn btn-outline btn-sm" id="copyHtmlBtn">Copiar</button>
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal>Fechar ✕</button>
+      </div>
+    </div>
+    <pre class="code-view" id="htmlCode">Carregando…</pre>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const root = document.documentElement;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const storage = {
+    get(k, fb) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (_) { return fb; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (_) {} },
+  };
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (_) {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;opacity:0;pointer-events:none;";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch (_) { return false; }
+  }
+
+  /* ================= Tema claro / escuro ================= */
+  function syncThemeUI() {
+    const isDark = root.getAttribute("data-theme") === "dark";
+    $("themeLabel").textContent = isDark ? "Claro" : "Escuro";
+    $("themeToggle").setAttribute("aria-pressed", String(isDark));
+    $("metaThemeColor").setAttribute("content", isDark ? "#0d0d10" : "#f7f7f8");
+  }
+  syncThemeUI();
+
+  $("themeToggle").addEventListener("click", () => {
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    if (!reduceMotion) {
+      root.classList.add("theme-anim");
+      setTimeout(() => root.classList.remove("theme-anim"), 320);
+    }
+    root.setAttribute("data-theme", next);
+    root.style.colorScheme = next;
+    try { localStorage.setItem("dfb-theme", next); } catch (_) {}
+    syncThemeUI();
+  });
+
+  /* ================= Menu fixo: sombra, scrollspy & voltar ao topo ================= */
+  const header = $("siteHeader");
+  const toTop = $("toTopBtn");
+  const spyLinks = [...document.querySelectorAll("[data-spy]")];
+  const spySections = spyLinks
+    .map((a) => ({ id: a.dataset.spy, el: document.getElementById(a.dataset.spy) }))
+    .filter((x) => x.el);
+  let scrollScheduled = false;
+
+  function updateSpy(y) {
+    if (!spySections.length) return;
+    let current = spySections[0].id;
+    const marker = 98 + window.innerHeight * 0.28;
+    for (const s of spySections) {
+      if (s.el.getBoundingClientRect().top <= marker) current = s.id;
+    }
+    if (window.innerHeight + y >= document.documentElement.scrollHeight - 4) {
+      current = spySections[spySections.length - 1].id;
+    }
+    spyLinks.forEach((a) => a.classList.toggle("active", a.dataset.spy === current));
+  }
+
+  function onScroll() {
+    scrollScheduled = false;
+    const y = window.scrollY || 0;
+    header.classList.toggle("scrolled", y > 8);
+    toTop.classList.toggle("visible", y > 420);
+    updateSpy(y);
+  }
+  window.addEventListener("scroll", () => {
+    if (!scrollScheduled) { scrollScheduled = true; requestAnimationFrame(onScroll); }
+  }, { passive: true });
+  window.addEventListener("resize", onScroll);
+  onScroll();
+
+  toTop.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  });
+
+  /* Holofote radial que acompanha o ponteiro nos cards (somente mouse fino) */
+  if (!reduceMotion && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    document.querySelectorAll(".spotlight").forEach((el) => {
+      el.addEventListener("pointermove", (e) => {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100).toFixed(1) + "%");
+        el.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100).toFixed(1) + "%");
+      }, { passive: true });
+    });
+  }
+
+  /* Reveal sutil apenas abaixo da dobra (anti-FOUC) */
+  if ("IntersectionObserver" in window && !reduceMotion) {
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const el = entry.target;
+          el.classList.add("in-view");
+          io.unobserve(el);
+          el.addEventListener("transitionend", () => {
+            el.classList.remove("will-reveal", "in-view");
+          }, { once: true });
+        }
+      }
+    }, { threshold: 0.06, rootMargin: "0px 0px -6% 0px" });
+    requestAnimationFrame(() => {
+      const vh = window.innerHeight;
+      document.querySelectorAll("[data-reveal]").forEach((el) => {
+        if (el.getBoundingClientRect().top < vh * 0.92) return;
+        el.classList.add("will-reveal");
+        io.observe(el);
+      });
+    });
+  }
+
+  /* ================= API & Formulário ================= */
+  const params = new URLSearchParams(location.search);
+  const urlKey = params.get("key") || "";
+  if (urlKey) storage.set("dfb_api_key", urlKey);
+  const apiKey = urlKey || storage.get("dfb_api_key", "");
+
+  function apiFetch(url, opts = {}) {
+    const headers = Object.assign({}, opts.headers || {});
+    if (apiKey) headers["X-Api-Key"] = apiKey;
+    return fetch(url, Object.assign({}, opts, { headers }));
+  }
+
+  function errDetail(data, fallback) {
+    const d = data && data.detail;
+    if (typeof d === "string" && d) return d;
+    if (Array.isArray(d) && d.length) {
+      return d.map((x) => (x && x.msg) ? x.msg : String(x)).join("; ");
+    }
+    return fallback;
+  }
+  // Com CLONEAGENT_API_KEY, downloads/prévia usam cookie HttpOnly emitido pelo
+  // servidor para quem provou conhecer a chave; garante a emissão na abertura.
+  if (apiKey) {
+    fetch("/api/config", { headers: { "X-Api-Key": apiKey } }).catch(() => {});
+  }
+
+  let configCache = null;
+  async function getConfig() {
+    if (configCache) return configCache;
+    const r = await apiFetch("/api/config");
+    if (!r.ok) throw new Error("Servidor local indisponível");
+    configCache = await r.json();
+    return configCache;
+  }
+
+  function radioVal(name) {
+    const el = document.querySelector(`input[name="${name}"]:checked`);
+    return el ? el.value : "";
+  }
+  function setRadio(name, val) {
+    const el = document.querySelector(`input[name="${name}"][value="${val}"]`);
+    if (el) el.checked = true;
+  }
+
+  function readFormOptions() {
+    const isBrowser = $("optEngine").value === "browser";
+    return {
+      render_js: isBrowser,
+      scroll_lazy: isBrowser && $("optScroll").checked,
+      js_mode: radioVal("js_mode") || "safe",
+      include_media: $("optMedia").checked,
+      sanitize_dom: $("optSanitize").checked,
+      optimize_css: isBrowser && $("optOptimize").checked,
+      iframe_placeholders: $("optIframes").checked,
+      save_reference: isBrowser && $("optReference").checked,
+      validate_clone: $("optValidate").checked,
+      max_pages: parseInt(radioVal("max_pages"), 10) || 1,
+      same_path_only: $("optSamePath").checked,
+      output_format: radioVal("output_format") || "zip",
+    };
+  }
+
+  function applyOptionsToForm(o) {
+    if (!o) return;
+    setRadio("output_format", o.output_format || "zip");
+    setRadio("js_mode", o.js_mode || "safe");
+    setRadio("max_pages", String(Math.min(parseInt(o.max_pages, 10) || 1, 10)));
+    if (typeof o.sanitize_dom === "boolean") $("optSanitize").checked = o.sanitize_dom;
+    if (typeof o.optimize_css === "boolean") $("optOptimize").checked = o.optimize_css;
+    if (typeof o.render_js === "boolean") $("optEngine").value = o.render_js ? "browser" : "fast";
+    if (typeof o.scroll_lazy === "boolean") $("optScroll").checked = o.scroll_lazy;
+    if (typeof o.iframe_placeholders === "boolean") $("optIframes").checked = o.iframe_placeholders;
+    if (typeof o.save_reference === "boolean") $("optReference").checked = o.save_reference;
+    if (typeof o.validate_clone === "boolean") $("optValidate").checked = o.validate_clone;
+    if (typeof o.include_media === "boolean") $("optMedia").checked = o.include_media;
+    if (typeof o.same_path_only === "boolean") $("optSamePath").checked = o.same_path_only;
+  }
+
+  document.querySelectorAll("[data-example]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("urlInput").value = btn.dataset.example;
+      $("urlInput").focus();
+    });
+  });
+
+  $("optEngine").addEventListener("change", (e) => {
+    if (e.target.value === "fast") {
+      $("optOptimize").checked = false;
+      $("optReference").checked = false;
+      $("optScroll").checked = false;
+    }
+  });
+
+  /* ================= Estado do job & Preview ================= */
+  let currentJobId = null;
+  let pollTimer = null;
+  let lastLogCount = 0;
+  let lastLogSeq = 0;
+  let jobResult = null;
+  let currentPageFile = "index.html";
+  let viewMode = "clone";
+  let currentVp = "1440";
+  const htmlCache = {};
+  const frame = $("previewFrame");
+
+  function fmtSize(b) {
+    if (b >= 1048576) return (b / 1048576).toFixed(2) + " MB";
+    if (b >= 1024) return Math.round(b / 1024) + " KB";
+    return (b || 0) + " B";
+  }
+  function fmtStat(b) {
+    return b >= 1048576
+      ? (b / 1048576).toFixed(2) + " <small>MB</small>"
+      : Math.round((b || 0) / 1024) + " <small>KB</small>";
+  }
+
+  function setRunningUI(running) {
+    $("submitBtn").disabled = running;
+    $("submitLabel").textContent = running ? "Clonando…" : "Clonar página";
+  }
+
+  function setBadge(status) {
+    const map = {
+      running: ["Clonando", "b-run"],
+      done: ["Concluído", "b-ok"],
+      error: ["Erro", "b-err"],
+      cancelled: ["Cancelado", "b-err"],
+    };
+    const [txt, cls] = map[status] || map.running;
+    const b = $("statusBadge");
+    b.textContent = txt;
+    b.className = "badge " + cls;
+  }
+
+  function resetResult(url) {
+    $("resultCard").classList.remove("hidden");
+    $("resultTitle").textContent = "Capturando página…";
+    $("resultUrl").textContent = url;
+    $("resultUrl").href = url;
+    $("console").innerHTML = "";
+    lastLogCount = 0;
+    lastLogSeq = 0;
+    jobResult = null;
+    currentPageFile = "index.html";
+    $("barFill").style.width = "2%";
+    $("pctLabel").textContent = "0%";
+    $("phaseLabel").textContent = "Validando URL…";
+    $("assetCounter").textContent = "assets 0 / 0";
+    $("resultActions").style.visibility = "hidden";
+    $("progressBox").classList.remove("hidden");
+    $("logDetails").open = true;
+    $("cancelBtn").disabled = false;
+    $("statsRow").classList.add("hidden");
+    $("validationBox").classList.add("hidden");
+    $("editorBox").classList.add("hidden");
+    resetEditor();
+    $("studioWrap").classList.add("hidden");
+    $("errorBox").classList.add("hidden");
+    $("warnBox").classList.add("hidden");
+    $("retryBox").classList.add("hidden");
+    $("retryResult").classList.add("hidden");
+    $("retryResult").textContent = "";
+    $("retryFailedBtn").disabled = false;
+    $("pageSelect").classList.add("hidden");
+    $("pageSelect").innerHTML = "";
+    $("pdfBtn").classList.add("hidden");
+    frame.removeAttribute("src");
+    setBadge("running");
+    viewMode = "clone";
+    document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("active", b.dataset.mode === "clone"));
+  }
+
+  function appendLogs(logs) {
+    // O servidor poda logs antigos (seq continua crescendo): acompanhar por seq,
+    // não por índice, senão linhas somem/duplicam depois da poda.
+    const hasSeq = logs.length && typeof logs[logs.length - 1].seq === "number";
+    if (!hasSeq && logs.length < lastLogCount) { $("console").innerHTML = ""; lastLogCount = 0; }
+    const box = $("console");
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 50;
+    const frag = document.createDocumentFragment();
+    const start = hasSeq ? 0 : lastLogCount;
+    for (let i = start; i < logs.length; i++) {
+      const l = logs[i];
+      if (hasSeq && typeof l.seq === "number") {
+        if (l.seq <= lastLogSeq) continue;
+        lastLogSeq = l.seq;
+      }
+      const line = document.createElement("div");
+      line.className = "log-line";
+      line.innerHTML = `<span class="log-t">[${Number(l.t).toFixed(1)}s]</span><span class="log-${esc(l.level)}">${esc(l.msg)}</span>`;
+      frag.appendChild(line);
+    }
+    box.appendChild(frag);
+    lastLogCount = logs.length;
+    if (nearBottom || logs.length <= 3) box.scrollTop = box.scrollHeight;
+  }
+
+  function showStagePane(pane) {
+    $("frameViewport").classList.toggle("hidden", pane !== "live");
+    $("thumbViewport").classList.toggle("hidden", pane !== "thumb");
+    $("fullViewport").classList.toggle("hidden", pane !== "full");
+    $("filesViewport").classList.toggle("hidden", pane !== "files");
+  }
+
+  function applyViewportScale() {
+    if (viewMode !== "clone") return;
+    const shell = $("frameShell");
+    const vp = $("frameViewport");
+    const stage = $("stage");
+    const cs = getComputedStyle(stage);
+    const avail = Math.max(240, stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2);
+    if (currentVp === "100%") {
+      vp.style.width = "100%";
+      vp.style.height = "auto";
+      shell.style.width = "100%";
+      shell.style.transform = "none";
+      return;
+    }
+    const target = parseInt(currentVp, 10) || 1440;
+    const scale = Math.min(1, avail / target);
+    const frameH = window.innerWidth < 620 ? 500 : 680;
+    vp.style.width = Math.round(target * scale) + "px";
+    vp.style.height = Math.round(frameH * scale) + "px";
+    shell.style.width = target + "px";
+    shell.style.transform = scale < 1 ? `scale(${scale})` : "none";
+  }
+  window.addEventListener("resize", applyViewportScale);
+
+  function liveUrl() {
+    return `/api/jobs/${currentJobId}/site/${currentPageFile}`;
+  }
+
+  function updateDownloadLinks() {
+    const fmt = (jobResult.options && jobResult.options.output_format) || "zip";
+    const zipUrl = `/api/jobs/${currentJobId}/download`;
+    const singleUrl = `/api/jobs/${currentJobId}/single?file=${encodeURIComponent(currentPageFile)}`;
+    $("wordpressBtn").href = `/api/jobs/${currentJobId}/wordpress`;
+    $("editorBox").classList.remove("hidden");
+    if (fmt === "single") {
+      $("mainDownloadBtn").href = singleUrl;
+      $("mainDownloadLabel").textContent = "Baixar .html";
+      $("altDownloadBtn").href = zipUrl;
+      $("altDownloadBtn").textContent = "ZIP";
+    } else {
+      $("mainDownloadBtn").href = zipUrl;
+      $("mainDownloadLabel").textContent = "Baixar ZIP";
+      $("altDownloadBtn").href = singleUrl;
+      $("altDownloadBtn").textContent = ".html único";
+    }
+  }
+
+  function addEditRow(containerId, fromPh, toPh) {
+    const row = document.createElement("div");
+    row.className = "edit-row";
+    const from = document.createElement("input");
+    from.type = "text"; from.className = "edit-from"; from.placeholder = fromPh; from.spellcheck = false;
+    const arrow = document.createElement("span");
+    arrow.className = "edit-arrow"; arrow.textContent = "→";
+    const to = document.createElement("input");
+    to.type = "text"; to.className = "edit-to"; to.placeholder = toPh; to.spellcheck = false;
+    row.append(from, arrow, to);
+    $(containerId).appendChild(row);
+  }
+
+  function collectEditPairs(containerId) {
+    const pairs = [];
+    document.querySelectorAll(`#${containerId} .edit-row`).forEach((row) => {
+      const from = row.querySelector(".edit-from").value;
+      const to = row.querySelector(".edit-to").value;
+      if (from.trim()) pairs.push({ from, to });
+    });
+    return pairs;
+  }
+
+  function resetEditor() {
+    $("textEditRows").innerHTML = "";
+    $("linkEditRows").innerHTML = "";
+    addEditRow("textEditRows", "Texto atual (ex.: nome da empresa)", "Texto novo");
+    addEditRow("linkEditRows", "Link atual (ex.: wa.me/5511...)", "Link novo");
+    $("editorResult").classList.add("hidden");
+    $("editorResult").innerHTML = "";
+    $("applyEditsBtn").disabled = false;
+  }
+
+  $("addTextEditBtn").addEventListener("click", () => addEditRow("textEditRows", "Texto atual", "Texto novo"));
+  $("addLinkEditBtn").addEventListener("click", () => addEditRow("linkEditRows", "Link atual", "Link novo"));
+  $("applyEditsBtn").addEventListener("click", async () => {
+    if (!currentJobId) return;
+    const text_replacements = collectEditPairs("textEditRows");
+    const link_replacements = collectEditPairs("linkEditRows");
+    const box = $("editorResult");
+    box.classList.remove("hidden");
+    if (!text_replacements.length && !link_replacements.length) {
+      box.textContent = "Preencha ao menos uma troca (de → para).";
+      return;
+    }
+    const btn = $("applyEditsBtn");
+    btn.disabled = true;
+    box.textContent = "Aplicando…";
+    try {
+      const res = await apiFetch(`/api/jobs/${currentJobId}/edit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text_replacements, link_replacements }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(errDetail(data, "Falha ao aplicar edições."));
+      const lines = [`Pronto: ${data.total_changes} troca(s) em ${data.files_changed.length} arquivo(s).`];
+      (data.warnings || []).forEach((w) => lines.push(`⚠ ${w}`));
+      box.innerHTML = lines.map((l) => esc(l)).join("<br>");
+      loadLiveFrame();
+      if (viewMode === "files") setMode("files");
+    } catch (e) {
+      box.textContent = e.message || "Falha ao aplicar edições.";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  resetEditor();
+
+  $("retryFailedBtn").addEventListener("click", async () => {
+    if (!currentJobId) return;
+    const btn = $("retryFailedBtn");
+    const box = $("retryResult");
+    btn.disabled = true;
+    box.classList.remove("hidden");
+    box.textContent = "Tentando baixar de novo só o que falhou…";
+    try {
+      const res = await apiFetch(`/api/jobs/${currentJobId}/retry-failed`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(errDetail(data, "Não foi possível tentar de novo."));
+      const rec = data.recovered || [];
+      const still = data.still_failed || [];
+      const lines = [`Pronto: ${rec.length} recurso(s) recuperado(s)` + (still.length ? `, ${still.length} ainda falhando.` : ".")];
+      rec.forEach((r) => lines.push(`✓ ${r.url} → ${r.file}`));
+      box.innerHTML = lines.map((l) => esc(l)).join("<br>");
+      // Atualiza resultado/estatísticas sem recapturar a página.
+      const jobRes = await apiFetch(`/api/jobs/${currentJobId}`);
+      if (jobRes.ok) {
+        const job = await jobRes.json();
+        if (job.id === currentJobId) showResult(job);
+        box.classList.remove("hidden");
+        box.innerHTML = lines.map((l) => esc(l)).join("<br>");
+      }
+      loadLiveFrame();
+    } catch (e) {
+      box.textContent = e.message || "Falha ao tentar de novo.";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  function loadLiveFrame() {
+    if (!currentJobId || !jobResult) return;
+    const jsMode = jobResult.options ? jobResult.options.js_mode : "none";
+    frame.setAttribute("sandbox", jsMode === "none" ? "allow-same-origin" : "allow-scripts");
+    frame.src = `${liveUrl()}?t=${Date.now()}`;
+    $("openTabBtn").href = liveUrl();
+  }
+
+  async function setMode(mode) {
+    viewMode = mode;
+    document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    $("vpSeg").style.display = mode === "clone" ? "" : "none";
+    if (!jobResult) return;
+    if (mode === "clone") {
+      showStagePane("live");
+      if (!frame.getAttribute("src")) loadLiveFrame();
+      requestAnimationFrame(applyViewportScale);
+    } else if (mode === "original") {
+      showStagePane("thumb");
+      $("thumbImg").src = `/api/jobs/${currentJobId}/thumbnail?t=${Date.now()}`;
+    } else if (mode === "fullpage") {
+      showStagePane("full");
+      $("fullImg").src = `/api/jobs/${currentJobId}/fullpage?t=${Date.now()}`;
+    } else if (mode === "files") {
+      showStagePane("files");
+      const box = $("filesViewport");
+      box.innerHTML = '<div class="file-row"><span class="p">Lendo pacote…</span></div>';
+      try {
+        const res = await apiFetch(`/api/jobs/${currentJobId}/files`);
+        const files = await res.json();
+        if (viewMode !== "files") return;
+        box.innerHTML = (Array.isArray(files) ? files : []).map((f) =>
+          `<div class="file-row"><span class="p">${esc(f.path)}</span><span class="s">${fmtSize(f.size)}</span></div>`
+        ).join("") || '<div class="file-row">Pacote vazio</div>';
+      } catch (_) {
+        if (viewMode === "files") box.innerHTML = '<div class="file-row">Não foi possível listar os arquivos.</div>';
+      }
+    }
+  }
+
+  document.querySelectorAll("#vpSeg button[data-vp]").forEach((b) => {
+    b.addEventListener("click", () => {
+      currentVp = b.dataset.vp;
+      document.querySelectorAll("#vpSeg button[data-vp]").forEach((x) => x.classList.toggle("active", x === b));
+      applyViewportScale();
+    });
+  });
+  document.querySelectorAll("#modeSeg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  $("reloadFrameBtn").addEventListener("click", () => { if (jobResult) loadLiveFrame(); });
+  $("pageSelect").addEventListener("change", (e) => {
+    currentPageFile = e.target.value;
+    updateDownloadLinks();
+    if (viewMode !== "clone") setMode("clone"); else loadLiveFrame();
+  });
+
+  function showError(msg) {
+    $("errorBox").textContent = msg;
+    $("errorBox").classList.remove("hidden");
+  }
+
+
+  function renderValidation(r) {
+    const box = $("validationBox");
+    const v = r && r.validation;
+    if (!v) { box.classList.add("hidden"); return; }
+    const c = v.contagens || {};
+    const visual = v.visual || {};
+    const visualTxt = ["desktop", "mobile"].map((k) => {
+      const item = visual[k] || {};
+      return item.comparavel
+        ? `${k}: <strong>${esc(String(item.similaridade))}%</strong> similar`
+        : `${k}: sem base comparável`;
+    }).join(" · ");
+    const problems = (v.problemas || []).slice(0, 50);
+    const problemsHtml = problems.length
+      ? `<details><summary>${problems.length} problema(s) encontrado(s) — detalhes</summary><ul>${
+          problems.map((p) => `<li>[${esc(p.severidade || "")}] ${esc(p.arquivo || "")} ${esc(p.referencia || "")} — ${esc(p.detalhe || "")}</li>`).join("")
+        }</ul></details>`
+      : "";
+    const deductions = (v.descontos || []).filter((d) => d.pontos > 0);
+    const deductionsHtml = deductions.length
+      ? `<details><summary>Como a nota foi calculada</summary><ul>${
+          deductions.map((d) => `<li>${esc(d.item)}: -${esc(String(d.pontos))} (${esc(String(d.quantidade))}x)</li>`).join("")
+        }</ul></details>`
+      : "";
+    box.className = "validation-box v-" + (v.status || "atencao");
+    box.innerHTML = `
+      <div class="validation-head">
+        <span class="validation-score">${v.nota === null || v.nota === undefined ? "—" : esc(String(v.nota))}<small>/100</small></span>
+        <span class="validation-title">Validação do clone: ${esc(v.status_rotulo || v.status || "")}</span>
+      </div>
+      <div class="validation-summary">${esc(v.resumo || "")} Relatório completo em <strong>validacao.json</strong> dentro do ZIP.</div>
+      <div class="validation-counts">
+        <span>Referências quebradas: <strong>${esc(String(c.referencias_quebradas_total ?? 0))}</strong></span>
+        <span>Links internos quebrados: <strong>${esc(String(c.links_internos_quebrados_total ?? 0))}</strong></span>
+        <span>Recursos externos: <strong>${esc(String(c.recursos_externos_total ?? 0))}</strong></span>
+        <span>Erros de console: <strong>${esc(String(c.erros_console_total ?? 0))}</strong></span>
+        <span>Visual: ${visualTxt}</span>
+      </div>
+      ${problemsHtml}
+      ${deductionsHtml}`;
+  }
+
+  function showResult(job) {
+    const r = job.result;
+    if (!r) return;
+    jobResult = r;
+    $("resultTitle").textContent = r.title || r.final_url;
+    $("resultTitle").title = r.title || r.final_url;
+    $("resultUrl").textContent = r.final_url;
+    $("resultUrl").href = r.final_url;
+    $("resultActions").style.visibility = "visible";
+    $("studioWrap").classList.remove("hidden");
+    $("logDetails").open = false;
+
+    $("modeOriginalBtn").disabled = !r.has_thumbnail;
+    $("modeFullBtn").disabled = !r.has_fullpage;
+    if (r.has_pdf) {
+      $("pdfBtn").classList.remove("hidden");
+      $("pdfBtn").href = `/api/jobs/${job.id}/pdf`;
+    }
+
+    const pages = r.pages || [];
+    if (pages.length > 1) {
+      const sel = $("pageSelect");
+      sel.innerHTML = pages.map((p, i) =>
+        `<option value="${esc(p.file)}"${i === 0 ? " selected" : ""}>${i === 0 ? "Início" : esc(String(p.title || p.file || "").slice(0, 30))}</option>`
+      ).join("");
+      sel.classList.remove("hidden");
+      currentPageFile = pages[0].file;
+    } else {
+      currentPageFile = "index.html";
+    }
+    updateDownloadLinks();
+
+    const s = r.stats;
+    $("statsRow").classList.remove("hidden");
+    $("stPages").textContent = pages.length || 1;
+    $("stFiles").textContent = s.total_files;
+    $("stZip").innerHTML = fmtStat(r.zip_size);
+    $("stTime").innerHTML = `${Number(r.elapsed_seconds || 0).toFixed(1)} <small>s</small>`;
+    if (s.css_bytes_before > 0 && s.css_bytes_after < s.css_bytes_before) {
+      $("stCss").innerHTML = `-${Math.round((1 - s.css_bytes_after / s.css_bytes_before) * 100)}<small>%</small>`;
+    } else {
+      $("stCss").textContent = "—";
+    }
+
+    if (s.failed > 0 && s.warnings && s.warnings.length) {
+      $("warnBox").classList.remove("hidden");
+      $("warnSummary").textContent = `${s.failed} recurso(s) não baixado(s) — detalhes`;
+      $("warnList").innerHTML = s.warnings.map((w) => `<li>${esc(w)}</li>`).join("");
+    }
+    if (s.failed > 0 && Array.isArray(s.failed_assets) && s.failed_assets.length) {
+      $("retryBox").classList.remove("hidden");
+      $("retryFailedBtn").textContent = `Tentar de novo só o que falhou (${s.failed_assets.length})`;
+    }
+
+    renderValidation(r);
+    saveHistory(job);
+    if (viewMode === "original" && !r.has_thumbnail) viewMode = "clone";
+    if (viewMode === "fullpage" && !r.has_fullpage) viewMode = "clone";
+    frame.removeAttribute("src");
+    setMode(viewMode);
+  }
+
+  function stopPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+  }
+
+  let pollInFlight = false;
+  async function poll(jobId) {
+    if (pollInFlight) return;
+    pollInFlight = true;
+    try {
+      const res = await apiFetch(`/api/jobs/${jobId}`);
+      if (!res.ok) {
+        if (res.status === 404) {
+          stopPolling();
+          setRunningUI(false);
+          setBadge("error");
+          showError("Este clone expirou ou não existe mais no servidor. Use “Clonar de novo” no histórico.");
+        }
+        return;
+      }
+      const job = await res.json();
+      if (job.id !== currentJobId) return;
+
+      appendLogs(job.logs || []);
+      $("phaseLabel").textContent = job.phase;
+      $("pctLabel").textContent = `${job.progress}%`;
+      $("barFill").style.width = `${job.progress}%`;
+      $("assetCounter").textContent = `assets ${job.assets_done} / ${job.assets_total}`;
+      setBadge(job.status);
+
+      if (job.status === "done") {
+        stopPolling();
+        setRunningUI(false);
+        $("progressBox").classList.add("hidden");
+        showResult(job);
+      } else if (job.status === "error" || job.status === "cancelled") {
+        stopPolling();
+        setRunningUI(false);
+        if (job.status === "error") showError(job.error || "Falha inesperada ao clonar a página.");
+      }
+    } catch (_) { /* tenta novamente no próximo ciclo */ }
+    finally { pollInFlight = false; }
+  }
+
+  function attachToJob(jobId, scrollToResult) {
+    currentJobId = jobId;
+    stopPolling();
+    poll(jobId);
+    pollTimer = setInterval(() => poll(jobId), 900);
+    if (scrollToResult) {
+      setTimeout(() => $("resultCard").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }), 100);
+    }
+  }
+
+  function parseQueueUrls() {
+    const raw = $("queueInput") ? $("queueInput").value : "";
+    const seen = new Set();
+    const urls = [];
+    for (const line of raw.split(/\r?\n/)) {
+      const u = line.trim();
+      if (!u || seen.has(u)) continue;
+      seen.add(u);
+      urls.push(u);
+    }
+    return urls.slice(0, 10);
+  }
+
+  function renderQueue(items) {
+    const box = $("queueBox");
+    const list = $("queueList");
+    if (!box || !list) return;
+    box.classList.remove("hidden");
+    const label = { queued: "na fila", running: "clonando…", done: "concluído ✓", error: "erro ✕", cancelled: "cancelado" };
+    list.innerHTML = items.map((it) =>
+      `<li>${esc(it.url)} — <strong>${esc(label[it.status] || it.status)}</strong>${it.error ? ` (${esc(it.error)})` : ""}</li>`
+    ).join("");
+  }
+
+  async function waitForJob(jobId, onTick) {
+    for (;;) {
+      const res = await apiFetch(`/api/jobs/${jobId}`);
+      if (!res.ok) throw new Error("Clone expirou ou não existe mais no servidor.");
+      const job = await res.json();
+      if (onTick) onTick(job);
+      if (job.status === "done" || job.status === "error" || job.status === "cancelled") return job;
+      await new Promise((r) => setTimeout(r, 900));
+    }
+  }
+
+  async function startQueue(urls, options) {
+    stopPolling();
+    setRunningUI(true);
+    const items = urls.map((url) => ({ url, status: "queued", error: "" }));
+    renderQueue(items);
+    let lastJob = null;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      currentJobId = null;
+      resetResult(item.url);
+      $("queueOpts").open = true;
+      renderQueue(items);
+      item.status = "running";
+      renderQueue(items);
+      try {
+        const res = await apiFetch("/api/clone", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.assign({ url: item.url }, options)),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(errDetail(data, "Não foi possível iniciar a clonagem."));
+        currentJobId = data.job_id;
+        $("cancelBtn").disabled = false;
+        const job = await waitForJob(data.job_id, (j) => {
+          appendLogs(j.logs || []);
+          $("phaseLabel").textContent = j.phase;
+          $("pctLabel").textContent = `${j.progress}%`;
+          $("barFill").style.width = `${j.progress}%`;
+          $("assetCounter").textContent = `assets ${j.assets_done} / ${j.assets_total}`;
+          setBadge(j.status);
+        });
+        lastJob = job;
+        if (job.status === "done") {
+          item.status = "done";
+          $("progressBox").classList.add("hidden");
+          showResult(job);
+        } else {
+          item.status = job.status === "cancelled" ? "cancelled" : "error";
+          item.error = job.error || "";
+        }
+      } catch (err) {
+        item.status = "error";
+        item.error = err.message || String(err);
+      }
+      renderQueue(items);
+      if (item.status === "cancelled") break;
+    }
+    setRunningUI(false);
+    if (lastJob && lastJob.status !== "done") {
+      $("progressBox").classList.add("hidden");
+      if (lastJob.status === "error") showError(lastJob.error || "Falha inesperada ao clonar a página.");
+    }
+    renderQueue(items);
+  }
+
+  $("cloneForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const queued = parseQueueUrls();
+    if (queued.length) {
+      await startQueue(queued, readFormOptions());
+      return;
+    }
+    const url = $("urlInput").value.trim();
+    if (!url) { $("urlInput").focus(); return; }
+    await startCloneFromUrl(url, readFormOptions(), true);
+  });
+
+  async function startCloneFromUrl(url, options, scrollToResult) {
+    stopPolling();
+    setRunningUI(true);
+    resetResult(url);
+    currentJobId = null;
+    applyOptionsToForm(options);
+    try {
+      const res = await apiFetch("/api/clone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({ url }, options)),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRunningUI(false);
+        setBadge("error");
+        showError(errDetail(data, "Não foi possível iniciar a clonagem."));
+        $("phaseLabel").textContent = "Erro de validação";
+        return;
+      }
+      attachToJob(data.job_id, scrollToResult);
+    } catch (err) {
+      setRunningUI(false);
+      setBadge("error");
+      showError("Falha de conexão com o servidor: " + err.message);
+    }
+  }
+
+  $("cancelBtn").addEventListener("click", async () => {
+    if (!currentJobId) return;
+    $("cancelBtn").disabled = true;
+    try { await apiFetch(`/api/jobs/${currentJobId}`, { method: "DELETE" }); } catch (_) {}
+  });
+
+  /* ================= Histórico de clones ================= */
+  const HISTORY_KEY = "dfb-history-v1";
+  const jobAliveCache = new Map();
+
+  function saveHistory(job) {
+    const r = job.result;
+    if (!r) return;
+    const items = storage.get(HISTORY_KEY, []).filter((x) => x.id !== job.id);
+    items.unshift({
+      id: job.id,
+      url: r.original_url || r.final_url,
+      final_url: r.final_url,
+      title: r.title || r.final_url,
+      at: Date.now(),
+      zipSize: r.zip_size,
+      pages: (r.pages || []).length || 1,
+      validationScore: r.validation ? r.validation.nota : null,
+      validationStatus: r.validation ? r.validation.status_rotulo : null,
+      options: r.options || readFormOptions(),
+    });
+    storage.set(HISTORY_KEY, items.slice(0, 8));
+    jobAliveCache.set(job.id, true);
+    renderHistory();
+  }
+
+  function fmtDate(ts) {
+    try {
+      return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ts));
+    } catch (_) { return ""; }
+  }
+
+  async function fetchAliveJobs(ids) {
+    const missing = ids.filter((id) => !jobAliveCache.has(id));
+    if (missing.length) {
+      try {
+        const r = await apiFetch(`/api/jobs/alive?ids=${encodeURIComponent(missing.join(","))}`);
+        const data = r.ok ? await r.json() : null;
+        for (const id of missing) jobAliveCache.set(id, Boolean(data && data.alive && data.alive[id]));
+      } catch (_) {
+        for (const id of missing) jobAliveCache.set(id, false);
+      }
+    }
+    return ids.map((id) => Boolean(jobAliveCache.get(id)));
+  }
+
+  async function renderHistory() {
+    const items = storage.get(HISTORY_KEY, []);
+    const has = items.length > 0;
+    $("historyEmpty").classList.toggle("hidden", has);
+    $("historyList").classList.toggle("hidden", !has);
+    $("clearHistoryBtn").classList.toggle("hidden", !has);
+    if (!has) return;
+
+    const aliveFlags = await fetchAliveJobs(items.slice(0, 8).map((it) => it.id));
+    const box = $("historyList");
+    box.innerHTML = items.map((it, idx) => {
+      const alive = idx < aliveFlags.length ? aliveFlags[idx] : false;
+      const isSingle = it.options && it.options.output_format === "single";
+      const fmt = isSingle ? "HTML único" : "ZIP";
+      const dlHref = isSingle ? `/api/jobs/${esc(it.id)}/single` : `/api/jobs/${esc(it.id)}/download`;
+      const liveBtns = alive
+        ? `<button type="button" class="btn btn-outline btn-sm" data-hi-open="${esc(it.id)}">Prévia</button>
+           <a class="btn btn-soft btn-sm" href="${dlHref}" download>Baixar</a>`
+        : "";
+      return `<div class="card history-item">
+        <div class="hi-info">
+          <div class="hi-title">${esc(it.title)}</div>
+          <div class="hi-url">${esc(it.url)}</div>
+          <div class="hi-meta">${fmtDate(it.at)} · ${fmtSize(it.zipSize)} · ${it.pages} pág. · ${fmt}${it.validationScore !== null && it.validationScore !== undefined ? ` · validação ${esc(String(it.validationScore))}/100` : ""}${alive ? "" : " · expirado do servidor"}</div>
+        </div>
+        <div class="hi-actions">
+          ${liveBtns}
+          <button type="button" class="btn btn-outline btn-sm" data-hi-redo="${idx}">Clonar de novo</button>
+          <button type="button" class="link-btn" data-hi-del="${idx}" aria-label="Remover do histórico" title="Remover">✕</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  $("historyList").addEventListener("click", (e) => {
+    const openBtn = e.target.closest("[data-hi-open]");
+    const redoBtn = e.target.closest("[data-hi-redo]");
+    const delBtn = e.target.closest("[data-hi-del]");
+    const items = storage.get(HISTORY_KEY, []);
+    if (openBtn) {
+      const id = openBtn.dataset.hiOpen;
+      const it = items.find((x) => x.id === id);
+      if (!it) return;
+      applyOptionsToForm(it.options);
+      $("urlInput").value = it.url;
+      resetResult(it.final_url || it.url);
+      setRunningUI(false);
+      attachToJob(id, true);
+    } else if (redoBtn) {
+      const it = items[parseInt(redoBtn.dataset.hiRedo, 10)];
+      if (!it) return;
+      $("urlInput").value = it.url;
+      applyOptionsToForm(it.options);
+      startCloneFromUrl(it.url, Object.assign({}, readFormOptions(), it.options || {}), true);
+    } else if (delBtn) {
+      items.splice(parseInt(delBtn.dataset.hiDel, 10), 1);
+      storage.set(HISTORY_KEY, items);
+      renderHistory();
+    }
+  });
+
+  $("clearHistoryBtn").addEventListener("click", () => {
+    storage.del(HISTORY_KEY);
+    renderHistory();
+    toast("Histórico limpo.");
+  });
+  // Renderiza o histórico fora do caminho crítico da 1ª pintura (não compete com LCP)
+  if (storage.get(HISTORY_KEY, []).length) {
+    requestAnimationFrame(() => setTimeout(renderHistory, 0));
+  }
+
+  /* ================= Bookmarklet & colar HTML ================= */
+  const BOOKMARKLET = "javascript:(async()=>{try{const r=[...performance.getEntriesByType('resource')].filter(e=>['img','link','css'].includes(e.initiatorType)||/\\.(woff2?|ttf|otf)(\\?|$)/i.test(e.name)).map(e=>e.name).filter(u=>/^https?:/.test(u));const p=JSON.stringify({__devferaboy:1,url:location.href,title:document.title,html:'<!DOCTYPE html>\\n'+document.documentElement.outerHTML,resources:[...new Set(r)].slice(0,140)});let ok=false;try{await navigator.clipboard.writeText(p);ok=true}catch(e){}const d=document.createElement('div');d.style.cssText='position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#111;color:#fff;padding:14px 18px;border-radius:12px;font:600 14px system-ui;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:92vw';if(ok){d.textContent='✓ DevFeraBoy: HTML capturado! Volte ao Clonador e clique em \"Já capturei — colar o HTML\".';document.body.appendChild(d);setTimeout(()=>d.remove(),6000)}else{const t=document.createElement('textarea');t.value=p;t.style.cssText='display:block;width:min(80vw,520px);height:90px;margin-top:8px;font:12px monospace';const b=document.createElement('button');b.textContent='Fechar';b.style.cssText='margin-top:8px;padding:4px 12px;cursor:pointer';b.onclick=()=>d.remove();d.append('Copie o conteúdo abaixo (Ctrl+C / Cmd+C):',t,b);document.body.appendChild(d);t.focus();t.select()}}catch(e){alert('DevFeraBoy: '+e.message)}})()";
+
+  $("bookmarkletBtn").href = BOOKMARKLET;
+  $("bookmarkletBtn").addEventListener("click", (e) => {
+    e.preventDefault();
+    toast("Arraste o botão vermelho até a barra de favoritos do navegador.");
+  });
+  $("bookmarkletBtn").addEventListener("dragstart", (e) => {
+    if (e.dataTransfer) {
+      e.dataTransfer.setData("text/uri-list", BOOKMARKLET);
+      e.dataTransfer.setData("text/plain", BOOKMARKLET);
+    }
+  });
+  $("copyBookmarkletBtn").addEventListener("click", async () => {
+    const ok = await copyText(BOOKMARKLET);
+    toast(ok
+      ? "Código copiado! Crie um favorito e cole este código no campo de endereço (URL)."
+      : "Não foi possível copiar automaticamente — arraste o botão vermelho aos favoritos.");
+  });
+
+  /* ================= Modais ================= */
+  function openModal(id) { $(id).classList.remove("hidden"); }
+  function closeModals() {
+    ["pasteModal", "extModal", "htmlModal"].forEach((id) => $(id).classList.add("hidden"));
+  }
+  document.querySelectorAll("[data-close-modal]").forEach((b) => b.addEventListener("click", closeModals));
+  document.querySelectorAll(".modal-backdrop").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) closeModals(); }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModals(); });
+
+  $("openPasteBtn").addEventListener("click", () => {
+    openModal("pasteModal");
+    setTimeout(() => $("pasteHtml").focus(), 40);
+  });
+
+  $("pasteHtml").addEventListener("input", () => {
+    const raw = $("pasteHtml").value.trim();
+    if (raw.startsWith("{")) {
+      try {
+        const data = JSON.parse(raw);
+        if (data && data.url && !$("pasteUrl").value) $("pasteUrl").value = data.url;
+      } catch (_) {}
+    }
+  });
+
+  $("pasteForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const raw = $("pasteHtml").value.trim();
+    let url = $("pasteUrl").value.trim();
+    let html = raw;
+    let title = "";
+    let resources = [];
+
+    if (raw.startsWith("{")) {
+      try {
+        const data = JSON.parse(raw);
+        if (data && typeof data.html === "string") {
+          html = data.html;
+          url = url || data.url || "";
+          title = data.title || "";
+          if (Array.isArray(data.resources)) resources = data.resources.filter((u) => typeof u === "string");
+        }
+      } catch (_) { /* trata como HTML/texto simples */ }
+    }
+
+    if (!url) { $("pasteUrl").focus(); toast("Informe a URL original da página."); return; }
+    if (html.length < 20) { toast("O HTML colado parece vazio ou incompleto."); return; }
+    if (!title) {
+      const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      if (m) title = m[1].replace(/\s+/g, " ").trim().slice(0, 300);
+    }
+
+    const opts = readFormOptions();
+    const btn = $("pasteSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = "Enviando…";
+    stopPolling();
+    closeModals();
+    $("pasteHtml").value = "";
+    setRunningUI(true);
+    resetResult(url);
+    currentJobId = null;
+    $("phaseLabel").textContent = "Enviando HTML da aba…";
+    $("resultCard").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    try {
+      const cfg = await getConfig();
+      const headers = { "Content-Type": "application/json", "X-CloneAgent-Token": cfg.import_token };
+      if (apiKey) headers["X-Api-Key"] = apiKey;
+      const res = await fetch("/api/import", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          url,
+          html,
+          title,
+          prefetch_assets: resources,
+          js_mode: opts.js_mode,
+          sanitize_dom: opts.sanitize_dom,
+          iframe_placeholders: opts.iframe_placeholders,
+          include_media: opts.include_media,
+          validate_clone: opts.validate_clone,
+          output_format: opts.output_format,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRunningUI(false);
+        setBadge("error");
+        showError(errDetail(data, "Não foi possível importar o HTML."));
+        $("phaseLabel").textContent = "Erro na importação";
+        return;
+      }
+      attachToJob(data.job_id, false);
+    } catch (err) {
+      setRunningUI(false);
+      setBadge("error");
+      showError("Falha ao enviar: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Montar clone";
+    }
+  });
+
+  $("openExtTokenBtn").addEventListener("click", async () => {
+    openModal("extModal");
+    $("tokenInput").value = "Carregando…";
+    try {
+      const cfg = await getConfig();
+      $("tokenInput").value = cfg.import_token;
+    } catch (_) {
+      $("tokenInput").value = "Rode iniciar.bat no seu PC para gerar o token local.";
+    }
+  });
+  $("tokenInput").addEventListener("focus", () => $("tokenInput").select());
+  $("copyTokenBtn").addEventListener("click", async () => {
+    const ok = await copyText($("tokenInput").value);
+    toast(ok ? "Token copiado!" : "Selecione o token e copie manualmente.");
+  });
+
+  $("viewHtmlBtn").addEventListener("click", async () => {
+    if (!currentJobId) return;
+    const key = currentJobId + ":" + currentPageFile;
+    $("htmlModalTitle").textContent = currentPageFile;
+    openModal("htmlModal");
+    if (htmlCache[key]) { $("htmlCode").textContent = htmlCache[key]; return; }
+    $("htmlCode").textContent = "Carregando…";
+    try {
+      const res = await apiFetch(`/api/jobs/${currentJobId}/html?file=${encodeURIComponent(currentPageFile)}`);
+      const txt = await res.text();
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      htmlCache[key] = txt;
+      $("htmlCode").textContent = txt;
+    } catch (err) {
+      $("htmlCode").textContent = "Erro ao carregar HTML: " + err.message;
+    }
+  });
+  $("copyHtmlBtn").addEventListener("click", async () => {
+    const ok = await copyText($("htmlCode").textContent);
+    toast(ok ? "HTML copiado!" : "Selecione e copie o código.");
+  });
+
+  /* ================= Deep link (?job=...) vindo da extensão ================= */
+  const deepJob = params.get("job");
+  if (deepJob && /^[a-f0-9]{12}$/.test(deepJob)) {
+    (async () => {
+      try {
+        const res = await apiFetch(`/api/jobs/${deepJob}`);
+        if (!res.ok) return;
+        const job = await res.json();
+        if (job.result && job.result.options) applyOptionsToForm(job.result.options);
+        $("urlInput").value = (job.result && job.result.original_url) || job.url;
+        resetResult(job.url);
+        setRunningUI(job.status === "running");
+        attachToJob(deepJob, true);
+      } catch (_) {}
+    })();
+  }
+})();
+</script>
+</body>
+</html>

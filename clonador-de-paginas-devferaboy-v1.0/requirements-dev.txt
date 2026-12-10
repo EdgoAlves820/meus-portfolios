@@ -1,0 +1,5 @@
+# Dependências apenas de desenvolvimento/testes.
+# A suíte usa unittest da biblioteca padrão: nenhuma dependência extra é
+# necessária além das de runtime (requirements.txt). Este arquivo existe para
+# separar claramente o que é dev do que vai para o usuário final e para o CI
+# ter um ponto único de instalação.

@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "DevFeraBoy — Capturar aba",
+  "version": "1.0.0",
+  "description": "Captura o DOM renderizado da aba atual (mesmo com login ou anti-bot) e envia ao Clonador de Páginas local para gerar HTML + CSS offline.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "Clonar esta aba no DevFeraBoy",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  }
+}
