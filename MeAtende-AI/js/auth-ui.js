@@ -1,7 +1,6 @@
 import { t } from './i18n.js';
 import { login } from './api.js';
 import { icon } from './icons.js';
-import { esc } from './utils.js';
 
 export function showLogin() {
   return new Promise((resolve) => {
@@ -38,7 +37,7 @@ export function showLogin() {
         overlay.remove();
         resolve(data);
       } catch (ex) {
-        err.textContent = esc(ex.message || t('auth.failed'));
+        err.textContent = ex.message || t('auth.failed'); // textContent já escapa; esc() aqui duplicava entidades
         err.style.display = 'block';
         btn.disabled = false; btn.textContent = t('auth.enter');
       }

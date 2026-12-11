@@ -20,8 +20,8 @@ export function esc(s) {
 
 export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
 
-export function num(v) { return new Intl.NumberFormat(locale()).format(v); }
-export function pct(v, d = 0) { return new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: d }).format(v / 100); }
+export function num(v) { const n = Number(v); return Number.isFinite(n) ? new Intl.NumberFormat(locale()).format(n) : '—'; }
+export function pct(v, d = 0) { const n = Number(v); return Number.isFinite(n) ? new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: d }).format(n / 100) : '—'; }
 
 export function fmtDate(d, opts = { day: '2-digit', month: 'short' }) {
   return new Intl.DateTimeFormat(locale(), opts).format(d);
@@ -61,7 +61,8 @@ const AV_COLORS = [
   ['#374151', '#111827'], ['#4d7c0f', '#3f6212']
 ];
 export function avatar(name, size = 40, extra = '') {
-  const initials = name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  name = String(name || '?');
+  const initials = name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
   let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const [c1, c2] = AV_COLORS[h % AV_COLORS.length];
   return `<span class="avatar ${extra}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .36)}px;background:linear-gradient(135deg,${c1},${c2})">${esc(initials)}</span>`;
@@ -94,6 +95,7 @@ export function debounce(fn, ms = 250) {
 export function animateCounters(root = document) {
   $$('[data-count]', root).forEach(node => {
     const target = parseFloat(node.dataset.count);
+    if (!Number.isFinite(target)) { node.textContent = '—'; return; }
     const prefix = node.dataset.prefix || '', suffix = node.dataset.suffix || '';
     const isMoney = node.dataset.money === '1';
     const dur = 900, t0 = performance.now();
@@ -120,7 +122,13 @@ export function ripple(e) {
 
 /* ---------- CSV ---------- */
 export function downloadCSV(filename, rows) {
-  const csv = rows.map(r => r.map(c => `"${String(c ?? '').replaceAll('"', '""')}"`).join(',')).join('\n');
+  // Neutraliza formula injection (=, +, -, @, tab/CR no início) ao abrir em planilha.
+  const safeCell = c => {
+    let v = String(c ?? '');
+    if (/^[\t\r]/.test(v) || /^\s*[=+\-@]/.test(v)) v = "'" + v;
+    return `"${v.replaceAll('"', '""')}"`;
+  };
+  const csv = rows.map(r => r.map(safeCell).join(',')).join('\n');
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

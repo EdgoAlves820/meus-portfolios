@@ -9,9 +9,11 @@ import { $, $$, esc, avatar, bus, mmss } from '../utils.js';
 import { state, removeIssue, setChatMode, addMessage, commit, SLA_SECONDS } from '../store.js';
 import { toast, badge, emptyState, sectionHead } from '../ui.js';
 import { navigate } from '../app.js';
+import { isApiMode, can } from '../api.js';
 
 function issueCardHTML(issue, i) {
-  const waitSec = Math.floor((Date.now() - issue.createdAt) / 1000);
+  const waitSec = Math.floor((Date.now() - (issue.createdAt || Date.now())) / 1000);
+  const confidence = Number.isFinite(Number(issue.confidence)) ? Math.max(0, Math.min(100, Number(issue.confidence))) : null;
   return `<div class="card issue-card list-in" style="animation-delay:${i * 80}ms">
     <div class="issue-head">
       ${avatar(issue.name, 44)}
@@ -21,8 +23,8 @@ function issueCardHTML(issue, i) {
       </div>
       <div class="confidence-meter">
         <span>${t('needs.aiConfidence')}</span>
-        <div class="progress"><div class="progress-fill ${issue.confidence < 50 ? 'red' : 'gold'}" style="width:${issue.confidence}%"></div></div>
-        <b>${issue.confidence}%</b>
+        <div class="progress"><div class="progress-fill ${confidence !== null && confidence < 50 ? 'red' : 'gold'}" style="width:${confidence ?? 0}%"></div></div>
+        <b>${confidence === null ? '—' : confidence + '%'}</b>
       </div>
     </div>
     <div class="issue-reason"><b>${t('needs.reason')}:</b> ${esc(loc(issue.reason))}</div>
@@ -42,26 +44,28 @@ function openProblemsHTML() {
   }));
   const pending = state.appointments.filter(a => a.status === 'pending');
   if (pending.length) problems.push({ ic: 'calendar', tone: 'gold', text: `${pending.length} × ${t('sched.status.pending')} — ${t('nav.schedule')}`, page: 'schedule' });
-  if (!state.integrations.meta.connected) problems.push({ ic: 'plug', tone: 'gold', text: `${t('itg.meta')} — ${t('c.disconnected')}`, page: 'integrations' });
-  if (!state.autopilot) problems.push({ ic: 'pause', tone: 'red', text: t('top.autopilotOff'), page: 'settings' });
+  if (!isApiMode() && !state.integrations.meta.connected) problems.push({ ic: 'plug', tone: 'gold', text: `${t('itg.meta')} — ${t('c.disconnected')}`, page: 'integrations' });
+  if (isApiMode() && can('integrations:read')) problems.push({ ic: 'plug', tone: 'gold', text: `${t('itg.title')} — ${t('app.sandbox')}`, page: 'integrations' });
+  if (!state.autopilot && state.autopilotKnown !== false && can('settings:read')) problems.push({ ic: 'pause', tone: 'red', text: t('top.autopilotOff'), page: 'settings' });
 
   return `<div class="card mt-4">
     <div class="card-head"><div class="card-title">${icon('alertCircle', 17)} ${t('needs.openIssues')}</div>${badge(String(problems.length), problems.length ? 'gold' : 'green')}</div>
     ${problems.length ? problems.map(p => `
-      <div class="list-row" data-problem="${p.page}" ${p.chatId ? `data-chat="${p.chatId}"` : ''} style="cursor:pointer">
+      <button type="button" class="list-row" data-problem="${p.page}" ${p.chatId ? `data-chat="${esc(p.chatId)}"` : ''} style="cursor:pointer;width:100%;text-align:left;background:none;border:0">
         <span class="notif-ic ni-${p.ic}">${icon(p.ic, 15)}</span>
         <div class="flex-1"><b style="font-size:12.5px">${esc(p.text)}</b></div>
         ${icon('chevronRight', 15)}
-      </div>`).join('') : emptyState('checkCircle', t('dash.allClear'))}
+      </button>`).join('') : emptyState('checkCircle', t('dash.allClear'))}
   </div>`;
 }
 
 export default {
   render() {
     return `
-      ${sectionHead(t('needs.title'), t('needs.sub'), badge(`${state.issues.length} ${t('dash.contacts')}`, state.issues.length ? 'gold' : 'green', 'alert'))}
+      ${sectionHead(t('needs.title'), t('needs.sub'), `${badge(isApiMode() ? t('app.sandbox') : t('app.demo'), 'gold', isApiMode() ? 'shield' : 'flask')}${badge(`${state.issues.length} ${t('dash.contacts')}`, state.issues.length ? 'gold' : 'green', 'alert')}`)}
+      ${isApiMode() ? `<div class="rep-insight">${icon('shield', 20)}<div><b>${t('c.notSynced')}</b><p>${t('c.notSyncedSub')}</p></div></div>` : ''}
       <div class="needs-grid" id="needs-grid">
-        ${state.issues.length ? state.issues.map(issueCardHTML).join('') : `<div style="grid-column:1/-1">${emptyState('sparkles', t('needs.empty'))}</div>`}
+        ${state.issues.length ? state.issues.map(issueCardHTML).join('') : `<div style="grid-column:1/-1">${emptyState('sparkles', isApiMode() ? t('c.notSyncedSub') : t('needs.empty'))}</div>`}
       </div>
       ${openProblemsHTML()}`;
   },
@@ -69,7 +73,7 @@ export default {
     const rerender = () => {
       const grid = $('#needs-grid');
       if (grid) {
-        grid.innerHTML = state.issues.length ? state.issues.map(issueCardHTML).join('') : `<div style="grid-column:1/-1">${emptyState('sparkles', t('needs.empty'))}</div>`;
+        grid.innerHTML = state.issues.length ? state.issues.map(issueCardHTML).join('') : `<div style="grid-column:1/-1">${emptyState('sparkles', isApiMode() ? t('c.notSyncedSub') : t('needs.empty'))}</div>`;
         wire();
       }
     };

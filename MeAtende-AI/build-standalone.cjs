@@ -20,7 +20,7 @@ const ROOT = __dirname;
   js = js.replace(/<\/script/gi, '<\\/script'); // segurança ao embutir
 
   // 2. CSS inline (na ordem do index.html) + fonte embutida em base64
-  const cssFiles = ['base.css', 'layout.css', 'components.css', 'pages.css', 'animations.css', 'responsive.css', 'theme.css'];
+  const cssFiles = ['base.css', 'layout.css', 'components.css', 'pages.css', 'animations.css', 'responsive.css', 'theme.css', 'cinematic.css'];
   let css = cssFiles.map(f => fs.readFileSync(path.join(ROOT, 'css', f), 'utf8')).join('\n');
   const fontBuf = fs.readFileSync(path.join(ROOT, 'assets/fonts/plus-jakarta-sans-latin.woff2'));
   const fontData = 'data:font/woff2;base64,' + fontBuf.toString('base64');
@@ -32,6 +32,10 @@ const ROOT = __dirname;
 
   // 4. HTML final
   let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  // Atribuição da fonte embutida (SIL Open Font License 1.1).
+  const fontLicense = '<!-- Fonte embutida: Plus Jakarta Sans, (c) Tokotype, ' +
+    'licenciada sob a SIL Open Font License 1.1 (assets/fonts/OFL.txt). -->';
+  html = html.replace(/<head>/i, () => '<head>\n  ' + fontLicense);
   html = html.replace(/<link rel="preload"[^>]*>\s*/, ''); // fonte já embutida no CSS
   html = html.replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" type="image/svg+xml" href="${favData}">`);
   html = html.replace(/(?:<link rel="stylesheet"[^>]*>\s*)+/, () => `<style>\n${css}\n</style>\n`);

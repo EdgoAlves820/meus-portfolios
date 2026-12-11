@@ -18,6 +18,21 @@ function authRequired(prisma) {
   });
 }
 
+function optionalAuth(prisma) {
+  return asyncHandler(async (req, res, next) => {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+    if (token) {
+      try {
+        const payload = verifyAccessToken(token);
+        const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+        if (user && user.active) req.user = { id: user.id, clinicId: user.clinicId, role: user.role, email: user.email, name: user.name };
+      } catch { /* logout continua mesmo com access token expirado */ }
+    }
+    next();
+  });
+}
+
 function requirePerm(permission) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Não autenticado.' });
@@ -51,4 +66,4 @@ function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-va
   res.status(status).json({ error: status >= 500 ? 'Erro interno.' : (err.message || 'Erro.') });
 }
 
-module.exports = { asyncHandler, authRequired, requirePerm, audit, errorHandler };
+module.exports = { asyncHandler, authRequired, optionalAuth, requirePerm, audit, errorHandler };

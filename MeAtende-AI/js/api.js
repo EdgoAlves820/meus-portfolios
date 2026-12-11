@@ -11,11 +11,23 @@ export function isApiMode() { return API_MODE; }
 export function getUser() { return currentUser; }
 export function getPermissions() { return permissions.slice(); }
 export function setPermissions(list) { permissions = Array.isArray(list) ? list : []; }
+/* Espelho de server/src/rbac.js para o preview de perfil na demo.
+   No modo real, valem as permissões vindas do /bootstrap. */
+const DEMO_ROLE_PERMISSIONS = {
+  gestor: ['*'],
+  diretor: ['users:read', 'users:write', 'patients:read', 'patients:write', 'patients:delete', 'appointments:read', 'appointments:write', 'appointments:delete', 'catalog:read', 'catalog:write', 'settings:read', 'settings:write', 'integrations:read', 'integrations:write', 'audit:read', 'metrics:read', 'leads:read', 'leads:write', 'leads:delete'],
+  gerente: ['patients:read', 'patients:write', 'patients:delete', 'appointments:read', 'appointments:write', 'appointments:delete', 'catalog:read', 'settings:read', 'metrics:read', 'integrations:read', 'leads:read', 'leads:write', 'leads:delete'],
+  atendente: ['patients:read', 'patients:write', 'appointments:read', 'appointments:write', 'catalog:read', 'metrics:read', 'leads:read', 'leads:write'],
+  recepcionista: ['patients:read', 'patients:write', 'appointments:read', 'appointments:write', 'catalog:read', 'leads:read']
+};
+let demoRole = 'gestor';
+export function setDemoRole(role) { if (DEMO_ROLE_PERMISSIONS[role]) demoRole = role; }
+export function getDemoRole() { return demoRole; }
 export function can(permission) {
-  if (!API_MODE) return true;
-  if (permissions.includes('*') || permissions.includes(permission)) return true;
+  const perms = API_MODE ? permissions : (DEMO_ROLE_PERMISSIONS[demoRole] || []);
+  if (perms.includes('*') || perms.includes(permission)) return true;
   const [resource] = String(permission).split(':');
-  return permissions.includes(`${resource}:*`);
+  return perms.includes(`${resource}:*`);
 }
 
 export class ApiError extends Error {

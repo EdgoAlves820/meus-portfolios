@@ -1,7 +1,7 @@
 MeAtende AI — Licença Proprietária (Todos os Direitos Reservados)
 ================================================================
 
-Copyright (c) 2026 DevFeraBoy820. Todos os direitos reservados.
+Copyright (c) 2026 EdgoAlves820. Todos os direitos reservados.
 
 Este software e seu código-fonte são disponibilizados publicamente
 apenas para fins de portfólio, avaliação e aprendizado.
@@ -19,26 +19,49 @@ VOCÊ NÃO PODE, sem autorização prévia e por escrito do autor:
   - Remover ou alterar avisos de autoria e direitos autorais.
 
 Para solicitar permissão de uso, entre em contato com o autor:
-  https://github.com/DevFeraBoy820
+  https://github.com/EdgoAlves820
 
 TERCEIROS:
   A fonte Plus Jakarta Sans é de terceiros e licenciada separadamente
   sob a SIL Open Font License 1.1 — ver assets/fonts/OFL.txt.
 
-ISENÇÃO DE GARANTIA:
+ISENÇÃO DE GARANTIA E LIMITAÇÕES DE USO:
   O SOFTWARE É FORNECIDO "COMO ESTÁ", SEM GARANTIAS DE QUALQUER TIPO,
-  EXPRESSAS OU IMPLÍCITAS. ESTA É UMA DEMONSTRAÇÃO DE INTERFACE: NÃO
-  POSSUI BACKEND, AUTENTICAÇÃO REAL OU INTEGRAÇÕES REAIS E NÃO DEVE SER
-  UTILIZADA PARA ATENDIMENTO CLÍNICO REAL NEM COM DADOS REAIS DE PACIENTES.
+  EXPRESSAS OU IMPLÍCITAS.
+
+  O projeto inclui uma demonstração standalone e um modo real local/Docker
+  (autenticação, permissões por perfil, API e persistência), mas as
+  integrações externas — WhatsApp, IA/LLM, calendário e pagamentos — são
+  SIMULADAS (sandbox), dependem de credenciais e homologação próprias e
+  não realizam chamadas a serviços reais nesta versão.
+
+  ESTE SOFTWARE NÃO É SOFTWARE MÉDICO CLÍNICO E NÃO DEVE SER UTILIZADO
+  PARA DIAGNÓSTICO OU TRATAMENTO. NÃO SUBSTITUI REVISÃO DE CONFORMIDADE
+  COM A LGPD, CONTROLE DE ACESSO ORGANIZACIONAL, BACKUPS, HOMOLOGAÇÃO
+  CLÍNICA, SEGURANÇA E IMPLEMENTAÇÃO EM PRODUÇÃO. NENHUMA CONFORMIDADE
+  LEGAL OU CLÍNICA É GARANTIDA POR ESTA LICENÇA.
+
   O AUTOR NÃO SE RESPONSABILIZA POR QUAISQUER DANOS DECORRENTES DO USO
   OU DA IMPOSSIBILIDADE DE USO DO SOFTWARE.
 
 ----------------------------------------------------------------
 English summary:
-Copyright (c) 2026 DevFeraBoy820. All rights reserved.
+Copyright (c) 2026 EdgoAlves820. All rights reserved.
 This source code is published for portfolio and evaluation purposes only.
 No permission is granted to copy, modify, distribute, use or sell this
 software, in whole or in part, without prior written permission from the
 author. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
-This is a UI demo and must not be used for real clinical care or with
-real patient data.
+
+The project includes a standalone demo and a local/Docker real mode
+(authentication, role-based access, API and persistence), but external
+integrations — WhatsApp, AI/LLM, calendar and payments — are simulated
+(sandbox), require their own credentials and approval, and do not make
+real service calls in this version.
+
+This is not clinical medical software and must not be used for diagnosis
+or treatment. It does not replace LGPD compliance review, organizational
+access control, backups, clinical homologation, security or production
+deployment. No legal or clinical compliance is warranted by this license.
+
+Third party: the Plus Jakarta Sans font is licensed separately under the
+SIL Open Font License 1.1 — see assets/fonts/OFL.txt.

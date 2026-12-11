@@ -1,62 +1,74 @@
-# 🏥 Roadmap — o que falta para usar com dados reais em clínicas
+# 🏥 Roadmap — MeAtende AI
 
-Este documento é um **roteiro de evolução**, não uma instrução para colocar pacientes reais na demo atual.
-
-O MeAtende AI, nesta versão, é um **protótipo de front-end**. A interface e os fluxos locais estão disponíveis para demonstração, mas os itens abaixo ainda precisam ser desenvolvidos, integrados e validados antes de qualquer operação clínica real.
+Versão atual: **1.2.0 (11/12/2026)**. Este documento separa o que **já está
+implementado** do que é **futuro**, para ninguém confundir tela de demonstração
+com recurso em produção. Voltar ao [README](README.md).
 
 ## Situação atual
 
-| Área | Situação nesta versão |
+| Área | Situação na v1.2.0 |
 |---|---|
-| Interface web, painel, agenda e conversas simuladas | ✅ Disponível |
-| Persistência local no navegador (`localStorage`) | ✅ Disponível na demo estática |
-| Backend, API e banco de dados local/Docker | ✅ Base implementada (Node.js/Express + Prisma + SQLite) |
-| Login real e permissões por perfil | ✅ Base implementada (JWT + refresh httpOnly + RBAC) |
-| Auditoria de ações | ✅ Base implementada |
-| LLM/IA real conectada com segurança | ⬜ Pendente (sandbox) |
-| Envio e recebimento real de WhatsApp | ⬜ Pendente (sandbox) |
-| Sincronização real de agenda e pagamentos | ⬜ Pendente (sandbox) |
-| Conformidade LGPD e homologação clínica | ⬜ Pendente |
-| Produção segura (HTTPS, monitoramento, backups, homologação) | ⬜ Pendente |
+| Demo standalone (`MeAtendeAI.html`) e demo estática (Pages), com selo DEMO | ✅ Pronta para uso |
+| Modo real local/Docker: backend, API, SQLite persistente, migrations e seed | ✅ Pronto para uso local |
+| Login (hash bcrypt, access token curto, refresh `httpOnly`) e RBAC no backend | ✅ Implementado |
+| Perfis Gestor, Diretor, Gerente, Atendente e Recepcionista | ✅ Implementado |
+| Pacientes, agenda, médicos, tipos de consulta e usuários (CRUD) | ✅ Implementado |
+| Persistência de configurações/playbook/respostas rápidas/agente/tipos de consulta | ✅ Implementado |
+| Agenda: fuso, horários, feriados, buffer, antecedência e conflito em transação | ✅ Implementado |
+| Auditoria, limites/paginação nas listagens, métricas dos dados reais | ✅ Implementado |
+| Bind local `127.0.0.1` por padrão; exposição só consciente, com HTTPS | ✅ Implementado |
+| WhatsApp Cloud real (envio/recebimento, webhook, consentimento) | ⬜ Sandbox — depende de credenciais/homologação |
+| LLM/IA real conectada pelo backend | ⬜ Sandbox — Sophia atual é motor de regras simulado |
+| Google Agenda real (OAuth/sincronização) | ⬜ Sandbox |
+| Pagamentos reais (cobranças/webhooks) | ⬜ Sandbox |
+| Funil, fila, “precisa de você” e conversas como fonte real persistida | ⬜ Telas operacionais simuladas |
+| Multi-clínica (multi-tenancy) | ⬜ Fora do escopo atual: **single-clinic** |
+| LGPD completa (consentimento, retenção, criptografia em repouso) | ⬜ Pendente — sem promessa de conformidade |
+| Produção (HTTPS gerenciado, backups, monitoramento, MFA, homologação) | ⬜ Pendente |
 
-## Implementado nesta etapa
+## Implementado até a v1.2.0
 
-- Backend local/Docker com API REST, banco SQLite persistente, migrations e seed.
-- Autenticação com senha criptografada, access token e refresh token em cookie httpOnly.
-- Perfis e permissões no backend: Gestor, Diretor, Gerente, Sócio e Atendente.
-- CRUD de pacientes, agendamentos, médicos, tipos de consulta, usuários e configurações.
-- Validação de agendamento futuro e conflito de horário.
-- Auditoria de ações relevantes.
-- Frontend com modo real: login, bootstrap da API e sincronização da agenda.
-- Integrações externas registradas em **sandbox**, sem chamadas reais.
+- Dois modos honestos: demo com dados fictícios e selo DEMO; modo real sem
+  métricas fictícias (sem fonte real, contador fica vazio/zerado).
+- Backend Node.js 20+/Express + Prisma + SQLite, local ou Docker (volume
+  persistente, porta publicada só em `127.0.0.1` por padrão).
+- Autenticação e RBAC aplicados no backend; Recepcionista opera
+  pacientes/agenda sem apagar e sem ver integrações/configurações/relatórios.
+- Seed conservador: admin inicial só é criado se ainda não existir nenhum
+  Gestor; catálogo fictício só com `SEED_DEMO_CATALOG=true` na criação.
+- Segredos de integração criptografados no banco e nunca devolvidos ao
+  frontend; placeholders e senha de exemplo barrados em produção/fora do
+  bind local.
+- Receita realizada nas métricas conta apenas agendamentos concluídos
+  (`done`); exclusão de paciente anonimiza nome/notas dos agendamentos dele.
 
-## Etapas necessárias
+## Futuro (ordem sugerida)
 
-1. **Backend e banco de dados:** a base local/Docker já existe. Para produção, ainda faltam endurecimento, backups operacionais, logs centralizados, controle de acesso organizacional e possível migração para PostgreSQL/gerenciado.
-2. **Autenticação e permissões:** a base já existe. Para produção, ainda faltam políticas de senha/MFA, gestão de sessões, recuperação de conta e revisão de permissões por clínica.
-3. **IA real:** conectar `js/sophia.js` a um LLM **por meio do backend**, mantendo validações de agenda, regras de segurança e transferência humana. Nunca exponha chaves de API no front-end.
-4. **WhatsApp real:** integrar a WhatsApp Cloud API ou provedor adequado no backend, com webhook, envio/recebimento de mensagens e gestão de consentimento. A tela atual não envia mensagens reais.
-5. **Agenda e pagamentos reais:** implementar OAuth/sincronização de calendário e criação de cobranças no backend. As telas atuais são demonstrativas.
-6. **LGPD e operação clínica:** definir base legal, consentimento, retenção/exclusão, controle de acesso, auditoria, criptografia e revisão jurídica/técnica. Dados de saúde exigem cuidado reforçado.
-7. **Produção:** HTTPS, monitoramento, testes de segurança, ambiente de homologação e validação com a clínica antes de qualquer uso real.
-
-## Ordem recomendada de desenvolvimento
-
-1. Definir requisitos da clínica, perfis de acesso e regras de privacidade.
-2. Criar backend, banco de dados e autenticação.
-3. Migrar a persistência do front-end para a API.
-4. Integrar agenda e WhatsApp em ambiente de teste.
-5. Conectar o LLM com regras de segurança, limites e transferência humana.
-6. Integrar pagamentos, se necessário, com tratamento seguro de credenciais e webhooks.
-7. Revisar LGPD, segurança, backups e auditoria.
-8. Homologar com dados fictícios ou controlados antes de qualquer uso real.
+1. **Piloto controlado:** uma clínica, dados controlados, HTTPS, backups
+   testados e revisão de permissões antes de qualquer dado real.
+2. **WhatsApp Cloud real:** conta/número do provedor, webhook no backend,
+   envio/recebimento, consentimento e handoff humano de verdade — e só então
+   funil/fila/needs/conversas passam a ter fonte real.
+3. **LLM real pelo backend:** chave fora do frontend, regras de segurança,
+   limites de custo/uso, registro de decisões e transferência humana.
+4. **Google Agenda e pagamentos:** OAuth/sincronização e cobranças com
+   webhooks, idempotência e credenciais próprias de cada provedor.
+5. **LGPD e operação clínica:** base legal, consentimento, retenção/exclusão,
+   criptografia em repouso, controle de acesso organizacional e revisão
+   jurídica/técnica. Hoje **não** há consentimento/retenção implementados nem
+   criptografia do banco em repouso — não prometa conformidade.
+6. **Produção e escala:** MFA/recuperação de senha, monitoramento/logs,
+   PostgreSQL/gerenciado, paginação completa e, se um dia fizer sentido,
+   multi-clínica (hoje é explicitamente single-clinic).
 
 ## Aviso de segurança
 
-> **Não insira tokens, chaves de pagamento ou dados reais de pacientes nos campos da demo.** O `localStorage` não é armazenamento seguro para segredos nem para dados sensíveis.
+> **Não insira tokens, chaves de pagamento ou dados reais de pacientes na
+> demo.** O `localStorage` não é armazenamento seguro para segredos nem para
+> dados sensíveis. No modo real, exponha o servidor apenas de forma
+> consciente: HTTPS + `COOKIE_SECURE=true`, senha forte e segredos reais.
 
-Concluir este roadmap exige desenvolvimento de backend, integrações, testes e revisão técnica/jurídica. A presença deste documento não significa que esses requisitos já estejam implementados ou que o sistema esteja certificado para uso clínico.
-
----
-
-Voltar ao [README do projeto](README.md).
+Concluir este roadmap exige integrações com credenciais/homologação dos
+provedores, testes e revisão técnica/jurídica. A presença deste documento
+não significa que esses requisitos estejam implementados nem que o sistema
+esteja certificado para uso clínico.

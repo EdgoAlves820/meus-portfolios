@@ -10,6 +10,7 @@ import { state, setChatMode, SLA_SECONDS } from '../store.js';
 import { toast, badge, emptyState, sectionHead, kpiCard } from '../ui.js';
 import { playTakeover } from '../sound.js';
 import { navigate } from '../app.js';
+import { isApiMode } from '../api.js';
 
 let sortBy = 'sla';
 let filter = 'all';
@@ -65,6 +66,11 @@ function queueCardHTML(q, i) {
 }
 
 function statsHTML() {
+  if (isApiMode()) return `
+    ${kpiCard({ label: t('queue.total'), value: '—', ic: 'users', sub: t('c.notSynced') })}
+    ${kpiCard({ label: t('queue.within'), value: '—', ic: 'checkCircle', sub: t('c.notMeasured') })}
+    ${kpiCard({ label: t('queue.breached'), value: '—', ic: 'alertCircle', tone: 'gold', sub: t('c.notMeasured') })}
+    ${kpiCard({ label: t('queue.avgWait'), value: '—', ic: 'clock', tone: 'dark', sub: t('c.notMeasured') })}`;
   const total = state.queue.length;
   const breached = state.queue.filter(q => q.seconds < 0).length;
   const within = total - breached;
@@ -80,23 +86,25 @@ export default {
   render() {
     return `
       ${sectionHead(t('queue.title'), t('queue.sub'), `
-        <select class="select" id="queue-sort" style="width:auto">
+        ${badge(isApiMode() ? t('app.sandbox') : t('app.demo'), 'gold', isApiMode() ? 'shield' : 'flask')}
+        <select class="select" id="queue-sort" style="width:auto" aria-label="${esc(t('queue.sortSla'))}" ${isApiMode() ? 'disabled' : ''}>
           <option value="sla" ${sortBy === 'sla' ? 'selected' : ''}>${t('queue.sortSla')}</option>
           <option value="name" ${sortBy === 'name' ? 'selected' : ''}>${t('queue.sortName')}</option>
         </select>`)}
+      ${isApiMode() ? `<div class="rep-insight">${icon('shield', 20)}<div><b>${t('c.notSynced')}</b><p>${t('c.notSyncedSub')}</p></div></div>` : ''}
       <div class="queue-stats" id="queue-stats">${statsHTML()}</div>
       <div class="wa-filters mb-4">
-        ${['all', 'waiting', 'needs', 'breached'].map(f => `<button class="chip chip-sm ${filter === f ? 'active' : ''}" data-qfilter="${f}">${f === 'all' ? t('c.all') : f === 'waiting' ? t('queue.waiting') : f === 'needs' ? t('queue.needs') : t('queue.breached')}</button>`).join('')}
+        ${['all', 'waiting', 'needs', 'breached'].map(f => `<button type="button" class="chip chip-sm ${filter === f ? 'active' : ''}" data-qfilter="${f}" aria-pressed="${filter === f}" ${isApiMode() ? 'disabled' : ''}>${f === 'all' ? t('c.all') : f === 'waiting' ? t('queue.waiting') : f === 'needs' ? t('queue.needs') : t('queue.breached')}</button>`).join('')}
       </div>
       <div class="queue-list" id="queue-list">
-        ${sortedQueue().length ? sortedQueue().map(queueCardHTML).join('') : emptyState('checkCircle', t('queue.empty'))}
+        ${sortedQueue().length ? sortedQueue().map(queueCardHTML).join('') : emptyState('checkCircle', isApiMode() ? t('c.notSyncedSub') : t('queue.empty'))}
       </div>`;
   },
   mount(root) {
     const rerenderList = () => {
       const list = $('#queue-list');
       if (list) {
-        list.innerHTML = sortedQueue().length ? sortedQueue().map(queueCardHTML).join('') : emptyState('checkCircle', t('queue.empty'));
+        list.innerHTML = sortedQueue().length ? sortedQueue().map(queueCardHTML).join('') : emptyState('checkCircle', isApiMode() ? t('c.notSyncedSub') : t('queue.empty'));
         wireCards();
       }
       const stats = $('#queue-stats');
@@ -117,7 +125,7 @@ export default {
     $('#queue-sort')?.addEventListener('change', e => { sortBy = e.target.value; rerenderList(); });
     $$('[data-qfilter]', root).forEach(b => b.onclick = () => {
       filter = b.dataset.qfilter;
-      $$('[data-qfilter]', root).forEach(x => x.classList.toggle('active', x === b));
+      $$('[data-qfilter]', root).forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
       rerenderList();
     });
 

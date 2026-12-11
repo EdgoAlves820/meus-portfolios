@@ -1,113 +1,142 @@
-# MeAtende AI — Backend local/Docker
+# MeAtende AI — Backend local/Docker (v1.2.0)
 
-Base real de backend para o MeAtende AI: **Node.js 20 + Express + Prisma + SQLite**, com autenticação, RBAC, auditoria e API REST. O objetivo desta etapa é sair do `localStorage` como única persistência e oferecer um modo real local/Docker, **sem ainda ativar integrações externas reais**.
+Backend do modo real: **Node.js 20+ + Express + Prisma + SQLite**, com
+autenticação, RBAC, auditoria e API REST. Pronto para uso **local/Docker**;
+integrações externas (WhatsApp Cloud, LLM, Google Agenda, pagamentos)
+continuam em **sandbox** — dependem de credenciais/homologação e não fazem
+chamadas reais. Voltar ao [README principal](../README.md) e ao
+[ROADMAP](../ROADMAP.md).
 
-> **Importante:** isto é uma base local/tecnológica. Não é um sistema clínico homologado para produção. Não use dados reais de pacientes nem credenciais reais de WhatsApp, LLM, calendário ou pagamentos nesta etapa.
+> **Escopo single-clinic:** uma clínica por instalação. Todos os usuários,
+> pacientes e agendamentos pertencem à clínica criada no seed; não há
+> multi-tenancy. E não é sistema clínico homologado: sem promessa de
+> conformidade LGPD (limites abaixo).
 
 ## Como rodar
 
+Configure o `.env` **antes do primeiro seed**, com senha forte escolhida por
+você — não existe senha padrão como caminho normal:
+
+```powershell
+# Windows (PowerShell), na raiz do projeto
+Copy-Item server\.env.example server\.env
+```
+
 ```bash
+# Linux/macOS, na raiz do projeto
+cp server/.env.example server/.env
 cd server
-cp .env.example .env
 npm ci
 npx prisma migrate deploy
 npm run seed
 npm start
 ```
 
-A API e o frontend ficam em `http://localhost:3000`.
+API e frontend em **http://127.0.0.1:3000** (bind local por padrão). Faça
+login com `ADMIN_EMAIL`/`ADMIN_PASSWORD` do seu `.env` e **troque a senha no
+primeiro acesso**.
 
-Credenciais iniciais padrão (definidas no `.env`):
-- E-mail: `admin@meatende.local`
-- Senha: `Troque@123456`
-
-**Troque `ADMIN_PASSWORD`, `JWT_ACCESS_SECRET` e `JWT_REFRESH_SECRET` antes de qualquer uso sério.**
+- A senha de exemplo do `.env.example` só serve para desenvolvimento em
+  `localhost`: é **barrada** com `HOST` público e em produção.
+- Segredos placeholder (`JWT_*`, `INTEGRATION_ENCRYPTION_KEY`) são
+  **rejeitados em produção** — o processo não sobe até trocar por valores
+  longos e aleatórios.
+- O seed só cria o administrador inicial **se ainda não existir nenhum
+  Gestor**; rodar de novo não recria admin nem sobrescreve catálogo.
+  `SEED_DEMO_CATALOG=true` cria médicos/tipos fictícios só na primeira
+  criação da clínica.
 
 ## Docker
 
-Na raiz do projeto:
+Na raiz do projeto, com `server/.env` já editado:
 
 ```bash
-cp server/.env.example server/.env
 docker compose up --build
 ```
 
-O banco SQLite fica no volume `meatende-data`.
+Banco SQLite no volume `meatende-data`; porta publicada **só em
+`127.0.0.1:3000`** por padrão. Para expor conscientemente: altere o
+mapeamento para `3000:3000`, coloque **HTTPS** na frente e defina
+`COOKIE_SECURE=true` (nunca exponha em HTTP puro), com senha forte e
+segredos reais no `.env`.
 
 ## Variáveis de ambiente
 
-Veja `server/.env.example`. Principais:
+Modelo em [`.env.example`](.env.example). Nunca commite o `.env` real.
 
 | Variável | Função |
 |---|---|
-| `PORT` | Porta HTTP do backend. |
-| `DATABASE_URL` | SQLite local (`file:./dev.db`) ou Docker (`file:/data/meatende.db`). |
-| `JWT_ACCESS_SECRET` | Segredo do access token. |
-| `JWT_REFRESH_SECRET` | Segredo/ambiente de refresh. |
-| `ACCESS_TOKEN_TTL` | Validade do access token (ex.: `15m`). |
-| `REFRESH_TOKEN_DAYS` | Validade do refresh token. |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Administrador criado pelo seed. |
-| `CORS_ORIGIN` | Origens permitidas, separadas por vírgula. |
-| `COOKIE_SECURE` | `true` quando atrás de HTTPS. |
+| `NODE_ENV` | `development` local; `production` no Docker/exposição (ativa as barreiras de segredo/senha). |
+| `HOST` | Interface de escuta. Padrão `127.0.0.1` (só a própria máquina). `0.0.0.0` expõe na rede — exige HTTPS + `COOKIE_SECURE=true`. |
+| `PORT` | Porta HTTP (padrão `3000`). |
+| `DATABASE_URL` | SQLite local (`file:./dev.db`); no Docker, arquivo no volume. |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | Segredos dos tokens; longos e aleatórios; placeholder rejeitado em produção. |
+| `ACCESS_TOKEN_TTL` / `REFRESH_TOKEN_DAYS` | Validade do access token (ex.: `15m`) e do refresh. |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | Gestor inicial criado pelo seed (só se não houver Gestor). Senha forte definida por você antes do primeiro seed. |
+| `CLINIC_NAME` | Nome inicial da única clínica. |
+| `CORS_ORIGIN` | Origens permitidas, separadas por vírgula. Vazio = só same-origin. |
+| `COOKIE_SECURE` | `true` atrás de HTTPS — obrigatório ao expor. |
+| `INTEGRATION_ENCRYPTION_KEY` | Segredo longo para criptografar config de integrações no banco. |
+| `TRUST_PROXY` | `true` só atrás de proxy reverso confiável. |
+| `SEED_DEMO_CATALOG` | `true` cria catálogo fictício só na primeira criação da clínica. |
 | `PUBLIC_DIR` | Pasta do frontend servida pelo backend. |
 
 ## Perfis e permissões (RBAC)
 
-| Perfil | Resumo |
-|---|---|
-| `GESTOR` | Acesso total. |
-| `DIRETOR` | Gestão ampla, usuários, auditoria, integrações e configurações. |
-| `GERENTE` | Pacientes, agenda, catálogo e leitura de configurações/métricas. |
-| `SOCIO` | Leitura de pacientes, agenda, métricas e auditoria. |
-| `ATENDENTE` | Pacientes e agenda operacionais, sem gestão de usuários/configurações. |
+Aplicadas **no backend**; a interface apenas reflete.
 
-As permissões são aplicadas **no backend**, não apenas na interface.
+| Perfil | Permissões |
+|---|---|
+| `GESTOR` | Todas (`*`). |
+| `DIRETOR` | Usuários, pacientes, agenda, catálogo, configurações, integrações, auditoria e métricas (leitura/escrita conforme a rota). |
+| `GERENTE` | Pacientes/agenda/catálogo; leitura de configurações, integrações e métricas. |
+| `ATENDENTE` | Pacientes e agenda (criar/editar, sem apagar); leitura de catálogo e métricas. |
+| `RECEPCIONISTA` | Pacientes e agenda (criar/editar, **sem apagar**); leitura de catálogo. **Sem** integrações, configurações, métricas/relatórios nem auditoria. |
+
+Proteção extra: não é possível remover/desativar/rebaixar o último Gestor
+ativo da clínica.
 
 ## Endpoints principais
 
 ### Saúde e sessão
 - `GET /api/health`
-- `POST /api/auth/login`
-- `POST /api/auth/refresh`
-- `POST /api/auth/logout`
+- `POST /api/auth/login` · `POST /api/auth/refresh` · `POST /api/auth/logout`
+- `POST /api/auth/change-password`
 - `GET /api/auth/me`
 
 ### Carga inicial
-- `GET /api/bootstrap` — clínica, usuário, permissões, catálogo, pacientes/agenda conforme perfil, integrações e auditoria recente.
+- `GET /api/bootstrap` — clínica, usuário, permissões, catálogo,
+  pacientes/agenda conforme perfil, configurações persistidas (incluindo
+  playbook, respostas rápidas e agente, quando aplicável), integrações
+  sanitizadas (só com `integrations:read`) e auditoria recente.
 
-### Usuários
-- `GET /api/users`
-- `POST /api/users`
-- `PATCH /api/users/:id`
-- `DELETE /api/users/:id` (desativa)
-
-### Pacientes
-- `GET /api/patients?q=...`
-- `POST /api/patients`
-- `PATCH /api/patients/:id`
-- `DELETE /api/patients/:id`
-
-### Agenda
-- `GET /api/appointments?date=YYYY-MM-DD&from=...&to=...&status=...`
-- `POST /api/appointments`
-- `PATCH /api/appointments/:id`
-- `DELETE /api/appointments/:id`
-
-Regras: não aceita agendamento no passado; exige antecedência mínima de 30 minutos; bloqueia conflito de horário.
-
-### Catálogo
+### Recursos (CRUD conforme RBAC)
+- `GET/POST/PATCH/DELETE /api/users` (`DELETE` desativa)
+- `GET/POST/PATCH/DELETE /api/patients` — excluir paciente anonimiza
+  nome/notas dos agendamentos dele.
+- `GET/POST/PATCH/DELETE /api/appointments`
 - `GET/POST/PATCH/DELETE /api/doctors`
-- `GET/POST/PATCH/DELETE /api/appt-types`
+- `GET/POST/PATCH/DELETE /api/appt-types` (tipos de consulta persistidos)
+- `GET/PATCH /api/settings` — perfil da clínica, horários, feriados, buffer,
+  câmbio, piloto automático, playbook, respostas rápidas e agente.
+- `GET /api/integrations` · `PATCH /api/integrations/:provider` ·
+  `POST /api/integrations/:provider/test` (sandbox)
+- `GET /api/audit` · `GET /api/metrics?days=90`
 
-### Configurações, integrações, auditoria e métricas
-- `GET/PATCH /api/settings`
-- `GET /api/integrations`
-- `PATCH /api/integrations/:provider`
-- `POST /api/integrations/:provider/test`
-- `GET /api/audit`
-- `GET /api/metrics?days=90`
+Provedores de integração: `whatsapp`, `llm`, `google_calendar`, `payments`,
+`crm`, `webhook` — todos em **sandbox** nesta versão.
 
-Provedores de integração: `whatsapp`, `llm`, `google_calendar`, `payments`, `crm`, `webhook`. Todos operam em **sandbox** nesta etapa.
+Regras de agenda: data real (31/02 é recusado), fuso da clínica, horário de
+funcionamento/feriados/buffer configuráveis, antecedência mínima de 30
+minutos, conflito em transação e referências apenas da mesma clínica.
+
+### Limites, paginação e métricas
+Listagens têm **tetos** para não devolver tabelas inteiras (ex.: pacientes,
+agendamentos e bootstrap limitados; auditoria aceita `limit` com teto).
+Paginação completa (cursor/página em todas as rotas) é evolução futura —
+clientes não devem assumir “todos os registros” em bases grandes.
+Métricas são calculadas dos dados reais e **receita realizada conta só
+agendamentos `done`** (concluídos); `confirmed` não entra como receita.
 
 ## Testes
 
@@ -116,27 +145,43 @@ cd server
 npm test
 ```
 
-Os testes cobrem saúde, login inválido, autenticação obrigatória, RBAC, criação de paciente/agendamento, bloqueio de horário passado e auditoria.
+Suíte com `node --test` cobrindo saúde, login inválido, autenticação
+obrigatória, RBAC (incluindo Recepcionista), segredo de integração
+criptografado/nunca devolvido, criação de paciente/agendamento, bloqueios de
+agenda (passado, data inválida, fora do horário, outra clínica) e auditoria.
+O CI (`.github/workflows/ci.yml` na raiz do repositório) roda build
+standalone + esta suíte; em subpasta de outro repositório, o workflow precisa
+ser copiado para a raiz daquele repositório para executar. Confira a saída
+real antes de citar resultado — esta página não afirma execução não rodada.
 
-## Segurança implementada nesta base
+## Segurança implementada
 
-- Senhas com hash bcrypt.
-- Access token curto + refresh token rotativo em cookie httpOnly.
-- RBAC por perfil no backend.
-- Validação de entrada com Zod.
-- Helmet, CORS configurável e rate limit no login.
-- Auditoria de ações relevantes.
-- Escopo por clínica (`clinicId`) nas consultas.
+- Senhas com **hash bcrypt**; access token curto + refresh rotativo em cookie
+  `httpOnly`, com revogação em reuso e auditoria de login falho.
+- Bind `127.0.0.1` por padrão (`HOST` configurável, com risco documentado);
+  Docker publicando só no loopback.
+- Barreiras de produção/exposição: placeholder e senha de exemplo rejeitados.
+- RBAC por perfil no backend e escopo por clínica (`clinicId`) nas consultas.
+- Validação com Zod, Helmet com CSP, CORS same-origin por padrão, rate limit
+  no login e arquivos estáticos sem dotfiles.
+- Config de integrações criptografada (AES-256-GCM) e nunca devolvida ao
+  frontend; demo não aceita/guarda token de integração no navegador.
+- Modo real sem estado sensível no `localStorage`; logout limpa estado local.
 - `.env`, bancos locais e `node_modules` fora do Git.
 
-## Limitações conscientes
+## Limitações conscientes (LGPD e produção)
 
-- SQLite é adequado para base local/pequena operação; para produção multiusuário/escala, avalie PostgreSQL/gerenciado.
-- Não há MFA, recuperação de senha, SSO ou gestão organizacional avançada.
-- Não há WhatsApp real, LLM real, Google Agenda real ou pagamentos reais.
-- Não há certificação LGPD, homologação clínica, backups operacionais, monitoramento ou implantação production-grade.
-- O frontend ainda mantém módulos de demonstração; a agenda é o fluxo sincronizado com a API nesta etapa.
+- **Sem criptografia em repouso** do SQLite (só segredos de integração são
+  criptografados): proteja o arquivo/volume como dado sensível.
+- **Sem fluxo de consentimento nem política de retenção** implementados; a
+  anonimização ao excluir paciente não é programa completo de eliminação.
+- **Nenhuma conformidade LGPD é prometida**; uso com dados reais exige base
+  legal, revisão jurídica/técnica, backups, monitoramento e homologação.
+- Sem MFA, recuperação de senha, SSO ou gestão organizacional avançada.
+- Sem WhatsApp/LLM/Google Agenda/pagamentos reais (sandbox).
+- Funil, fila, “precisa de você” e conversas são telas simuladas, sem fonte
+  real persistida nesta versão.
+- SQLite + single-clinic para uso local/pequeno; escala pede
+  PostgreSQL/gerenciado e paginação completa.
 
-## Próximos passos
-
-Consulte o [`ROADMAP.md`](../ROADMAP.md) na raiz do projeto.
+Próximos passos: [`ROADMAP.md`](../ROADMAP.md).

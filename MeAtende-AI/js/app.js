@@ -6,14 +6,15 @@
 import { t, getLang, setLang, LANGS } from './i18n.js';
 import { tt } from './content.js';
 import { icon, logoSVG } from './icons.js';
-import { $, $$, esc, bus, avatar, ripple, animateCounters, relTime, debounce, uid } from './utils.js';
+import { $, $$, esc, bus, avatar, ripple, animateCounters, relTime, debounce, uid, storage } from './utils.js';
 import { state, commit, save, markAllRead, markRead, clearNotifications, addNotification, addActivity, addMessage, addLead, getChat, SLA_SECONDS, HOURS, isOpenNow, todayAppointments } from './store.js';
 import { toast, openModal, closeModal } from './ui.js';
 import { sophiaReplyToChat } from './sophia.js';
 import { playAlert, unlockAudio, setSoundEnabled, isSoundEnabled, playTakeover } from './sound.js';
-import { isApiMode, tryRefresh, logout, getUser } from './api.js';
+import { isApiMode, tryRefresh, logout, getUser, can, setDemoRole } from './api.js';
 import { showLogin } from './auth-ui.js';
-import { hydrateFromApi, startApiSync } from './backend-sync.js';
+import { hydrateFromApi, startApiSync, persistSettings } from './backend-sync.js';
+import { initCinematic, refreshCinematic } from './cinematic.js';
 
 import dashboard from './pages/dashboard.js';
 import whatsapp from './pages/whatsapp.js';
@@ -43,6 +44,18 @@ const NAV = [
   ]}
 ];
 const NAV_KEY = { dashboard: 'nav.dashboard', whatsapp: 'nav.whatsapp', queue: 'nav.queue', needs: 'nav.needs', schedule: 'nav.schedule', funnel: 'nav.funnel', reports: 'nav.reports', internal: 'nav.internal', ai: 'nav.ai', settings: 'nav.settings', integrations: 'nav.integrations' };
+/* Permissões conforme server/src/rbac.js:
+   reports/internal = metrics:read (recepcionista fora);
+   ai = settings:write (só gestor/diretor); settings = settings:read
+   (gerente lê, não escreve); integrations = integrations:read. */
+const PAGE_PERMISSIONS = { reports: 'metrics:read', internal: 'metrics:read', ai: 'settings:write', settings: 'settings:read', integrations: 'integrations:read' };
+function canOpenPage(page) {
+  const perm = PAGE_PERMISSIONS[page];
+  return !perm || can(perm);
+}
+function visibleNav() {
+  return NAV.map(g => ({ ...g, items: g.items.filter(it => canOpenPage(it.id)) })).filter(g => g.items.length);
+}
 
 let currentPage = 'dashboard';
 let currentParams = {};
@@ -66,7 +79,9 @@ function parseHash() {
 }
 
 function route() {
-  const { page, params } = parseHash();
+  const parsed = parseHash();
+  const page = canOpenPage(parsed.page) ? parsed.page : 'dashboard';
+  const params = parsed.params;
   if (pageCleanup) { try { pageCleanup(); } catch {} pageCleanup = null; }
   currentPage = page; currentParams = params;
   const main = $('#main');
@@ -79,36 +94,48 @@ function route() {
   closeSidebar();
   window.scrollTo({ top: 0 });
   main.scrollTop = 0;
+  if (!isApiMode()) refreshCinematic(main);
 }
 export function refresh() { route(); }
 
 /* ============================ SHELL ============================ */
 function navBadge(id) {
-  if (id === 'queue') return { text: String(state.queue.length), tone: 'green' };
-  if (id === 'needs' && state.issues.length) return { text: String(state.issues.length), tone: 'gold' };
+  const demo = !isApiMode();
+  if (id === 'queue') return demo && state.queue.length ? { text: String(state.queue.length), tone: 'green' } : null;
+  if (id === 'needs' && demo && state.issues.length) return { text: String(state.issues.length), tone: 'gold' };
   if (id === 'schedule') return { text: String(todayAppointments().length), tone: 'soft' };
-  if (id === 'whatsapp') {
+  if (id === 'whatsapp' && demo) {
     const un = state.chats.reduce((s, c) => s + (c.unread || 0), 0);
     return un ? { text: String(un), tone: 'green' } : { text: 'IA', tone: 'soft' };
   }
-  if (id === 'internal') return { text: t('c.newBadge'), tone: 'gold' };
+  if (id === 'internal' && demo) return { text: t('c.newBadge'), tone: 'gold' };
   return null;
+}
+function hoursSummary() {
+  const fmt = h => h ? `${h.open}–${h.close}` : t('hours.closed');
+  const weekdays = [1, 2, 3, 4, 5].map(d => fmt(HOURS[d]));
+  const sameWeekdays = weekdays.every(v => v === weekdays[0]);
+  return [
+    { label: t('hours.weekdays'), value: sameWeekdays ? weekdays[0] : t('hours.variable'), closed: sameWeekdays && !HOURS[1] },
+    { label: t('hours.sat'), value: fmt(HOURS[6]), closed: !HOURS[6] },
+    { label: t('hours.sun'), value: fmt(HOURS[0]), closed: !HOURS[0] }
+  ];
 }
 
 function renderSidebar() {
   const sb = $('#sidebar');
   sb.innerHTML = `
-    <div class="brand" data-nav="dashboard">
+    <button type="button" class="brand" data-nav="dashboard" aria-label="${esc(t('nav.dashboard'))}">
       <span class="brand-logo">${logoSVG(40)}</span>
       <span class="brand-text">MeAtende <b>AI</b><small>${t('app.tagline')}</small></span>
-      <span class="brand-plan">${t('app.plan')}</span>
-    </div>
+      <span class="brand-plan" title="${esc(isApiMode() ? t('app.sandboxNotice') : t('app.demoNotice'))}">${isApiMode() ? t('app.sandbox') : t('app.demo')}</span>
+    </button>
     <nav class="nav">
-      ${NAV.map(g => `
+      ${visibleNav().map(g => `
         <div class="nav-group">${t(g.group)}</div>
         ${g.items.map(it => {
           const b = navBadge(it.id);
-          return `<button class="nav-item ${currentPage === it.id ? 'active' : ''}" data-nav="${it.id}">
+          return `<button type="button" class="nav-item ${currentPage === it.id ? 'active' : ''}" data-nav="${it.id}" ${currentPage === it.id ? 'aria-current="page"' : ''} aria-label="${esc(t(NAV_KEY[it.id]))}">
             ${icon(it.ic, 19)}<span class="nav-label">${t(NAV_KEY[it.id])}</span>
             ${b ? `<span class="nav-badge nav-badge-${b.tone}" data-badge="${it.id}">${b.text}</span>` : ''}
           </button>`;
@@ -117,14 +144,12 @@ function renderSidebar() {
     <div class="sidebar-foot">
       <div class="hours-card">
         <div class="hours-title">${icon('calendarDays', 15)} ${t('hours.title')}</div>
-        <div class="hours-row"><span>${t('hours.weekdays')}</span><b>07:00–16:30</b></div>
-        <div class="hours-row"><span>${t('hours.sat')}</span><b>08:00–13:00</b></div>
-        <div class="hours-row closed"><span>${t('hours.sun')}</span><b>${t('hours.closed')}</b></div>
-        <div class="hours-ai">${icon('sparkles', 12)} ${t('hours.ai247')}</div>
+        ${hoursSummary().map(r => `<div class="hours-row ${r.closed ? 'closed' : ''}"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`).join('')}
+        <div class="hours-ai">${icon('sparkles', 12)} ${isApiMode() ? t('hours.aiSandbox') : t('hours.aiDemo')}</div>
       </div>
-      <div class="sophia-mini ${state.autopilot ? '' : 'off'}">
+      <div class="sophia-mini ${state.autopilot && state.autopilotKnown !== false ? '' : 'off'}">
         <span class="sophia-dot"></span>
-        <div><b>Sophia</b><small>${state.autopilot ? t('top.autopilotOn') : t('top.autopilotOff')}</small></div>
+        <div><b>Sophia</b><small>${isApiMode() && state.autopilotKnown === false ? t('app.sandbox') : state.autopilot ? t('top.autopilotOn') : t('top.autopilotOff')}</small></div>
         ${icon('bot', 18)}
       </div>
     </div>`;
@@ -147,14 +172,14 @@ function renderTopbar() {
         <button class="icon-btn" id="btn-logout" title="${t('auth.logout')}" aria-label="${t('auth.logout')}">${icon('logout', 18)}</button>
       </div>` : `
       <div class="dd-wrap">
-        <button class="tb-user" id="btn-role" title="${t('role.switch')}">
-          ${avatar('Clínica Vida Plena', 36)}
+        <button type="button" class="tb-user" id="btn-role" title="${esc(t('role.switch'))}" aria-haspopup="true" aria-expanded="${roleOpen}">
+          ${avatar('Clínica Exemplo Teste', 36)}
           <div class="tb-user-info"><b>${esc(state.settings.profile.name)}</b><small>${t('role.' + (state.settings.profile.role || 'gestor'))}</small></div>
           ${icon('chevronDown', 13)}
         </button>
         <div class="dropdown role-dd ${roleOpen ? 'open' : ''}" id="role-dd">
           <div class="role-dd-head">${icon('userCheck', 14)} ${t('role.switch')}</div>
-          ${['gestor', 'socio', 'gerente', 'diretor'].map(r => `<button class="dd-item ${(state.settings.profile.role || 'gestor') === r ? 'sel' : ''}" data-role="${r}">
+          ${['gestor', 'gerente', 'diretor', 'atendente', 'recepcionista'].map(r => `<button class="dd-item ${(state.settings.profile.role || 'gestor') === r ? 'sel' : ''}" data-role="${r}">
             ${icon('user', 15)}<span>${t('role.' + r)}</span>${(state.settings.profile.role || 'gestor') === r ? icon('check', 15) : ''}
           </button>`).join('')}
         </div>
@@ -162,17 +187,18 @@ function renderTopbar() {
   tb.innerHTML = `
     <div class="tb-left">
       <button class="icon-btn only-mobile" id="btn-menu" aria-label="${t('nav.menu')}">${icon('menu', 21)}</button>
-      <button class="search-pill" id="btn-search">${icon('search', 16)}<span>${t('nav.search')}</span><kbd>Ctrl K</kbd></button>
+      <button type="button" class="search-pill" id="btn-search" aria-label="${esc(t('nav.search'))}">${icon('search', 16)}<span>${t('nav.search')}</span><kbd>Ctrl K</kbd></button>
+      <span class="mode-badge" title="${esc(isApiMode() ? t('app.sandboxNotice') : t('app.demoNotice'))}">${isApiMode() ? t('app.sandbox') : t('app.demo')}</span>
     </div>
     <div class="tb-right">
-      <button class="autopilot-pill ${state.autopilot ? 'on' : ''}" id="btn-autopilot">
+      ${can('settings:write') ? `<button type="button" class="autopilot-pill ${state.autopilot ? 'on' : ''}" id="btn-autopilot" aria-pressed="${!!state.autopilot}" aria-label="${esc(state.autopilot ? t('top.autopilotOn') : t('top.autopilotOff'))}">
         <span class="ap-dot"></span><span class="ap-label">${state.autopilot ? t('top.autopilotOn') : t('top.autopilotOff')}</span>
         ${icon(state.autopilot ? 'pause' : 'play', 13)}
-      </button>
+      </button>` : ''}
       <button class="icon-btn" id="btn-sound" aria-label="${t('sound.toggle')}" title="${t('sound.toggle')}">${icon(isSoundEnabled() ? 'volume' : 'volumeX', 18)}</button>
       <button class="icon-btn" id="btn-theme" aria-label="${t('theme.toggle')}" title="${getTheme() === 'dark' ? t('theme.light') : t('theme.dark')}">${icon(getTheme() === 'dark' ? 'sun' : 'moon', 18)}</button>
       <div class="dd-wrap">
-        <button class="icon-btn lang-btn" id="btn-lang">${icon('globe', 17)}<b>${lang.short}</b>${icon('chevronDown', 12)}</button>
+        <button type="button" class="icon-btn lang-btn" id="btn-lang" aria-label="${esc(t('c.language'))}" aria-haspopup="true" aria-expanded="${langOpen}">${icon('globe', 17)}<b>${lang.short}</b>${icon('chevronDown', 12)}</button>
         <div class="dropdown lang-dd ${langOpen ? 'open' : ''}" id="lang-dd">
           ${LANGS.map(l => `<button class="dd-item ${l.code === getLang() ? 'sel' : ''}" data-lang="${l.code}">
             <span class="flag">${l.flag}</span><span>${l.label}</span>${l.code === getLang() ? icon('check', 15) : ''}
@@ -180,7 +206,7 @@ function renderTopbar() {
         </div>
       </div>
       <div class="dd-wrap">
-        <button class="icon-btn bell-btn ${unread ? 'has-unread' : ''}" id="btn-bell" aria-label="${t('notif.title')}">
+        <button type="button" class="icon-btn bell-btn ${unread ? 'has-unread' : ''}" id="btn-bell" aria-label="${esc(t('notif.title'))}" aria-haspopup="true" aria-expanded="${notifOpen}">
           ${icon('bell', 19)}<span class="bell-count ${unread ? '' : 'hide'}" id="bell-count">${unread}</span>
         </button>
         <div class="dropdown notif-dd ${notifOpen ? 'open' : ''}" id="notif-dd">${notifListHTML()}</div>
@@ -202,17 +228,30 @@ function renderTopbar() {
     renderTopbar();
     toast(next ? '🔊 ' + t('sound.on') : '🔇 ' + t('sound.off'), 'info', 1800);
   };
-  $('#btn-autopilot').onclick = () => {
+  const autopilotBtn = $('#btn-autopilot');
+  if (autopilotBtn) autopilotBtn.onclick = async () => {
+    const prev = state.autopilot;
     state.autopilot = !state.autopilot;
-    commit('autopilot');
-    toast(state.autopilot ? t('top.activated') : t('top.paused'), state.autopilot ? 'success' : 'warn');
+    autopilotBtn.disabled = true;
+    try {
+      await persistSettings();
+      commit('autopilot');
+      toast(state.autopilot ? t('top.activated') : t('top.paused'), state.autopilot ? 'success' : 'warn');
+    } catch (e) {
+      state.autopilot = prev;
+      toast(e.message || t('c.saveFailed'), 'error');
+    }
     renderTopbar(); renderSidebar(); updateNav();
   };
   $('#btn-lang').onclick = e => { e.stopPropagation(); langOpen = !langOpen; notifOpen = false; roleOpen = false; syncDropdowns(); };
   $('#btn-bell').onclick = e => { e.stopPropagation(); notifOpen = !notifOpen; langOpen = false; roleOpen = false; syncDropdowns(); };
   const roleBtn = $('#btn-role');
   if (roleBtn) roleBtn.onclick = e => { e.stopPropagation(); roleOpen = !roleOpen; langOpen = false; notifOpen = false; syncDropdowns(); };
-  $('#btn-logout')?.addEventListener('click', async () => { await logout(); location.reload(); });
+  $('#btn-logout')?.addEventListener('click', async () => {
+    await logout();
+    storage.clearAll();
+    location.reload();
+  });
   $$('#lang-dd [data-lang]').forEach(b => b.onclick = () => {
     setLang(b.dataset.lang); langOpen = false;
     renderSidebar(); renderTopbar(); route();
@@ -220,8 +259,9 @@ function renderTopbar() {
   });
   $$('#role-dd [data-role]').forEach(b => b.onclick = () => {
     state.settings.profile.role = b.dataset.role;
+    setDemoRole(b.dataset.role);
     commit('settings'); roleOpen = false;
-    renderTopbar();
+    renderSidebar(); renderTopbar(); route();
     toast(t('role.switched', { role: t('role.' + b.dataset.role) }), 'success', 2200);
   });
   wireNotifDropdown();
@@ -266,9 +306,23 @@ function wireNotifDropdown() {
 }
 
 function syncDropdowns() {
-  $('#lang-dd')?.classList.toggle('open', langOpen);
-  $('#notif-dd')?.classList.toggle('open', notifOpen);
-  $('#role-dd')?.classList.toggle('open', roleOpen);
+  const set = (id, on) => {
+    const dd = document.getElementById(id);
+    if (!dd) return;
+    dd.classList.toggle('open', on);
+    if (!on) { dd.classList.remove('flip-up'); dd.style.maxHeight = ''; return; }
+    // Abre, mede e vira para cima se ultrapassar o fundo da tela (evita opções cortadas)
+    dd.style.maxHeight = 'none';
+    const rect = dd.getBoundingClientRect();
+    dd.style.maxHeight = '';
+    dd.classList.toggle('flip-up', rect.bottom > window.innerHeight - 8);
+  };
+  set('lang-dd', langOpen);
+  set('notif-dd', notifOpen);
+  set('role-dd', roleOpen);
+  $('#btn-lang')?.setAttribute('aria-expanded', String(langOpen));
+  $('#btn-bell')?.setAttribute('aria-expanded', String(notifOpen));
+  $('#btn-role')?.setAttribute('aria-expanded', String(roleOpen));
 }
 function updateNotifUI() {
   const unread = state.notifications.filter(n => n.unread).length;
@@ -280,7 +334,11 @@ function updateNotifUI() {
 }
 
 function updateNav() {
-  $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.nav === currentPage));
+  $$('.nav-item').forEach(n => {
+    const active = n.dataset.nav === currentPage;
+    n.classList.toggle('active', active);
+    if (active) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current');
+  });
   ['queue', 'needs', 'schedule', 'whatsapp'].forEach(id => {
     const b = $(`[data-badge="${id}"]`);
     const data = navBadge(id);
@@ -294,12 +352,12 @@ function closeSidebar() { $('#sidebar').classList.remove('open'); $('#scrim').cl
 
 /* ============================ COMMAND PALETTE ============================ */
 function openPalette() {
-  const items = Object.keys(PAGES).map(id => ({ id, label: t(NAV_KEY[id]), ic: NAV.flatMap(g => g.items).find(i => i.id === id)?.ic || 'info' }));
+  const items = Object.keys(PAGES).filter(canOpenPage).map(id => ({ id, label: t(NAV_KEY[id]), ic: NAV.flatMap(g => g.items).find(i => i.id === id)?.ic || 'info' }));
   const m = openModal({
     title: t('nav.menu'), size: 'sm',
     body: `<div class="palette">
-      <div class="palette-input">${icon('search', 17)}<input id="palette-q" placeholder="${t('c.search')}…" autocomplete="off"></div>
-      <div class="palette-list">${items.map(i => `<button class="palette-item" data-go="${i.id}">${icon(i.ic, 17)}<span>${i.label}</span>${icon('arrowRight', 14)}</button>`).join('')}</div>
+      <div class="palette-input">${icon('search', 17)}<input id="palette-q" placeholder="${esc(t('c.search'))}…" autocomplete="off" aria-label="${esc(t('c.search'))}"></div>
+      <div class="palette-list">${items.map(i => `<button type="button" class="palette-item" data-go="${i.id}">${icon(i.ic, 17)}<span>${esc(i.label)}</span>${icon('arrowRight', 14)}</button>`).join('')}</div>
     </div>`,
     onMount: root => {
       const input = root.querySelector('#palette-q');
@@ -349,10 +407,10 @@ const SIM_POOL = [
   { name: 'Thiago Barros', phone: '+55 41 99877-3344' }
 ];
 const SIM_MSGS = {
-  pt: ['Oi! Quanto custa a consulta com dermatologista?', 'Boa tarde! Quero marcar uma consulta de odontologia.', 'Vocês atendem pelo convênio Unimed?', 'Olá, quais os horários de atendimento?', 'Quero agendar nutrição para essa semana.', 'Oi, tenho dores no joelho, vocês têm ortopedia?'],
-  en: ['Hi! How much is a dermatology appointment?', 'Good afternoon! I want to book a dental appointment.', 'Do you accept Unimed insurance?', 'Hello, what are your opening hours?', 'I want to book nutrition for this week.', 'Hi, my knee hurts, do you have orthopedics?'],
-  es: ['¡Hola! ¿Cuánto cuesta la consulta de dermatología?', '¡Buenas tardes! Quiero agendar odontología.', '¿Atienden por el seguro Unimed?', 'Hola, ¿cuáles son los horarios?', 'Quiero agendar nutrición esta semana.', 'Hola, me duele la rodilla, ¿tienen ortopedia?'],
-  fr: ['Bonjour ! Combien coûte une consultation en dermatologie ?', 'Bon après-midi ! Je veux réserver en dentisterie.', 'Acceptez-vous la mutuelle Unimed ?', 'Bonjour, quels sont vos horaires ?', 'Je veux réserver en nutrition cette semaine.', 'Bonjour, j’ai mal au genou, vous avez l’orthopédie ?']
+  pt: ['Oi! Quanto custa a consulta inicial?', 'Boa tarde! Quero marcar uma avaliação.', 'Vocês atendem convênio?', 'Olá, quais os horários de atendimento?', 'Quero agendar um procedimento para essa semana.', 'Oi, posso remarcar minha consulta?'],
+  en: ['Hi! How much is the initial consultation?', 'Good afternoon! I want to book an evaluation.', 'Do you accept health insurance?', 'Hello, what are your opening hours?', 'I want to book a procedure this week.', 'Hi, can I reschedule my appointment?'],
+  es: ['¡Hola! ¿Cuánto cuesta la consulta inicial?', '¡Buenas tardes! Quiero agendar una evaluación.', '¿Atienden con seguro médico?', 'Hola, ¿cuáles son los horarios?', 'Quiero agendar un procedimiento esta semana.', 'Hola, ¿puedo reprogramar mi cita?'],
+  fr: ['Bonjour ! Combien coûte la consultation initiale ?', 'Bon après-midi ! Je veux réserver une évaluation.', 'Acceptez-vous une assurance santé ?', 'Bonjour, quels sont vos horaires ?', 'Je veux réserver une procédure cette semaine.', 'Bonjour, puis-je reprogrammer mon rendez-vous ?']
 };
 
 function liveEvent() {
@@ -441,12 +499,15 @@ async function boot() {
       await hydrateFromApi();
       startApiSync();
     } catch (e) {
-      document.body.innerHTML = `<div style="padding:40px;font-family:sans-serif"><h2>MeAtende AI</h2><p>Não foi possível carregar os dados do servidor.</p><pre>${String(e.message || e)}</pre><p><a href="javascript:location.reload()">Tentar novamente</a></p></div>`;
+      document.body.innerHTML = `<div style="padding:40px;font-family:sans-serif"><h2>MeAtende AI</h2><p>${esc(t('auth.loadError'))}</p><pre>${esc(String(e.message || e))}</pre><p><button type="button" id="boot-retry">${esc(t('auth.retry'))}</button></p></div>`;
+      document.getElementById('boot-retry')?.addEventListener('click', () => location.reload());
       return;
     }
   }
+  if (!isApiMode()) setDemoRole(state.settings.profile.role || 'gestor');
   renderSidebar();
   renderTopbar();
+  if (!isApiMode()) initCinematic();
   route();
   startSLATicker();
   if (!isApiMode()) startLiveSim();
@@ -459,6 +520,7 @@ async function boot() {
   });
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
+    if (e.key === 'Escape') { notifOpen = false; langOpen = false; roleOpen = false; syncDropdowns(); closeSidebar(); }
   });
   $('#scrim').addEventListener('click', closeSidebar);
 

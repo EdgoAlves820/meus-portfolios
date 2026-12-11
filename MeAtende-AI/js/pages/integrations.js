@@ -9,6 +9,7 @@ import { $, $$, esc, copyText, relTime } from '../utils.js';
 import { state, commit, addNotification } from '../store.js';
 import { toast, openModal, closeModal, badge, sectionHead } from '../ui.js';
 import { qrSVG } from '../charts.js';
+import { isApiMode, can } from '../api.js';
 
 let qrTimer = null;
 
@@ -16,12 +17,19 @@ function statusBadgeItg(connected) {
   return badge(connected ? t('c.connected') : t('c.disconnected'), connected ? 'green' : 'gray', connected ? 'checkCircle' : 'xCircle');
 }
 
+const API_PROVIDER = { qr: 'whatsapp', meta: 'whatsapp', google: 'google_calendar', payments: 'payments', crm: 'crm', webhook: 'webhook' };
+function apiConnected(id) {
+  const row = (state.integrationsApi || []).find(x => x.provider === API_PROVIDER[id]);
+  return !!(row && row.enabled);
+}
+
 function cardsHTML() {
   const I = state.integrations;
+  const apiMode = isApiMode();
   const cards = [
     {
       id: 'qr', ic: 'whatsapp', color: '#0E9F6E', title: t('itg.qr'), desc: t('itg.qrDesc'),
-      connected: I.qr.connected, meta: I.qr.connected ? I.qr.number : '',
+      connected: apiMode ? apiConnected('qr') : I.qr.connected, meta: !apiMode && I.qr.connected ? I.qr.number : '',
       actions: I.qr.connected
         ? `<button class="btn btn-outline btn-sm" data-itg="qr-open">${icon('qr', 14)} ${t('itg.scanTitle')}</button>
            <button class="btn btn-ghost btn-sm" data-itg="qr-disc">${t('c.disconnect')}</button>`
@@ -29,13 +37,13 @@ function cardsHTML() {
     },
     {
       id: 'meta', ic: 'facebook', color: '#2563eb', title: t('itg.meta'), desc: t('itg.metaDesc'),
-      connected: I.meta.connected, meta: I.meta.connected ? 'WABA ' + (I.meta.waba || '—') : '',
+      connected: apiMode ? apiConnected('meta') : I.meta.connected, meta: !apiMode && I.meta.connected ? 'WABA ' + (I.meta.waba || '—') : '',
       actions: `<button class="btn ${I.meta.connected ? 'btn-outline' : 'btn-primary'} btn-sm" data-itg="meta-open">${icon('settings', 14)} ${I.meta.connected ? t('c.configure') : t('c.connect')}</button>
         ${I.meta.connected ? `<button class="btn btn-ghost btn-sm" data-itg="meta-disc">${t('c.disconnect')}</button>` : ''}`
     },
     {
       id: 'google', ic: 'calendar', color: '#C9A227', title: t('itg.google'), desc: t('itg.googleDesc'),
-      connected: I.google.connected, meta: I.google.connected ? `${t('itg.lastSync')}: ${t(relTime(I.google.lastSync).key, relTime(I.google.lastSync).params)}` : '',
+      connected: apiMode ? apiConnected('google') : I.google.connected, meta: !apiMode && I.google.connected ? `${t('itg.lastSync')}: ${t(relTime(I.google.lastSync).key, relTime(I.google.lastSync).params)}` : '',
       actions: I.google.connected
         ? `<button class="btn btn-soft btn-sm" data-itg="google-sync">${icon('refresh', 14)} ${t('itg.syncNow')}</button>
            <button class="btn btn-ghost btn-sm" data-itg="google-disc">${t('c.disconnect')}</button>`
@@ -43,21 +51,22 @@ function cardsHTML() {
     },
     {
       id: 'payments', ic: 'card', color: '#0f766e', title: t('itg.pay'), desc: t('itg.payDesc'),
-      connected: I.payments.connected, meta: I.payments.connected ? `${I.payments.provider} · ${(I.payments.methods || ['pix']).length} ${t('itg.payMethods').toLowerCase()}` : '',
+      connected: apiMode ? apiConnected('payments') : I.payments.connected, meta: !apiMode && I.payments.connected ? `${I.payments.provider} · ${(I.payments.methods || ['pix']).length} ${t('itg.payMethods').toLowerCase()}` : '',
       actions: `<button class="btn ${I.payments.connected ? 'btn-outline' : 'btn-primary'} btn-sm" data-itg="pay-open">${icon('card', 14)} ${I.payments.connected ? t('c.configure') : t('c.connect')}</button>
         ${I.payments.connected ? `<button class="btn btn-ghost btn-sm" data-itg="pay-disc">${t('c.disconnect')}</button>` : ''}`
     },
     {
       id: 'crm', ic: 'table', color: '#4d7c0f', title: t('itg.crm'), desc: t('itg.crmDesc'),
-      connected: I.crm.connected, meta: I.crm.connected ? 'Google Sheets' : '',
+      connected: apiMode ? apiConnected('crm') : I.crm.connected, meta: !apiMode && I.crm.connected ? 'Google Sheets' : '',
       actions: `<button class="btn ${I.crm.connected ? 'btn-ghost' : 'btn-outline'} btn-sm" data-itg="crm-toggle">${icon(I.crm.connected ? 'xCircle' : 'link', 14)} ${I.crm.connected ? t('c.disconnect') : t('c.connect')}</button>`
     },
     {
       id: 'webhook', ic: 'link', color: '#10201a', title: t('itg.webhook'), desc: t('itg.webhookDesc'),
-      connected: I.webhook.connected, meta: I.webhook.connected ? I.webhook.url : '',
+      connected: apiMode ? apiConnected('webhook') : I.webhook.connected, meta: !apiMode && I.webhook.connected ? I.webhook.url : '',
       actions: `<button class="btn ${I.webhook.connected ? 'btn-outline' : 'btn-dark'} btn-sm" data-itg="webhook-open">${icon('link', 14)} ${I.webhook.connected ? t('c.configure') : t('c.connect')}</button>`
     }
   ];
+  if (apiMode) cards.forEach(c => { c.actions = badge('Sandbox', 'gold', 'shield'); });
   return cards.map((c, i) => `
     <div class="card itg-card hoverable list-in" style="animation-delay:${i * 60}ms">
       <div class="itg-top">
@@ -121,17 +130,17 @@ function openQRModal() {
 /* ---------------- Meta API ---------------- */
 function openMetaModal() {
   const I = state.integrations.meta;
-  const webhookUrl = 'https://api.meatende.ai/webhook/whatsapp/vidaplena';
+  const webhookUrl = t('itg.webhookExample');
   const m = openModal({
     title: t('itg.meta'), subtitle: t('itg.metaDesc'), size: 'md',
     body: `
-      <div class="field"><label>${t('itg.token')} *</label><input class="input" id="mt-token" type="password" value="${esc(I.token)}" placeholder="EAAG…"></div>
+      <div class="field"><label for="mt-token">${t('itg.token')}</label><input class="input" id="mt-token" type="password" value="" disabled placeholder="${esc(t('itg.demoSecretPh'))}"></div>
       <div class="field-row">
-        <div class="field"><label>${t('itg.phoneId')} *</label><input class="input" id="mt-phone" value="${esc(I.phoneId)}" placeholder="1065400…"></div>
-        <div class="field"><label>${t('itg.waba')} *</label><input class="input" id="mt-waba" value="${esc(I.waba)}" placeholder="102290…"></div>
+        <div class="field"><label for="mt-phone">${t('itg.phoneId')} *</label><input class="input" id="mt-phone" value="${esc(I.phoneId)}" placeholder="1065400…"></div>
+        <div class="field"><label for="mt-waba">${t('itg.waba')} *</label><input class="input" id="mt-waba" value="${esc(I.waba)}" placeholder="102290…"></div>
       </div>
-      <div class="field"><label>${t('itg.webhookUrl')}</label>
-        <div class="webhook-url"><span>${webhookUrl}</span><button class="icon-btn" style="width:30px;height:30px" id="mt-copy">${icon('copy', 13)}</button></div>
+      <div class="field"><span class="field-label">${t('itg.webhookUrl')}</span>
+        <div class="webhook-url"><span>${webhookUrl}</span><button type="button" class="icon-btn" style="width:30px;height:30px" id="mt-copy" aria-label="${esc(t('c.copy'))}">${icon('copy', 13)}</button></div>
       </div>
       <p class="field-hint">${icon('shield', 12)} ${t('ai.g4')} · Meta Graph API v20.0</p>`,
     footer: `<button class="btn btn-ghost" id="mt-cancel">${t('c.cancel')}</button>
@@ -140,11 +149,11 @@ function openMetaModal() {
       root.querySelector('#mt-copy').onclick = () => copyText(webhookUrl).then(() => toast(t('c.copied'), 'info', 1800));
       root.querySelector('#mt-cancel').onclick = closeModal;
       root.querySelector('#mt-save').onclick = () => {
-        const token = root.querySelector('#mt-token').value.trim();
         const phoneId = root.querySelector('#mt-phone').value.trim();
         const waba = root.querySelector('#mt-waba').value.trim();
-        if (!token || !phoneId || !waba) { toast(t('c.required'), 'warn'); return; }
-        Object.assign(I, { token, phoneId, waba, connected: true });
+        if (!phoneId || !waba) { toast(t('c.required'), 'warn'); return; }
+        // Demo nunca guarda token/chave no navegador.
+        Object.assign(I, { token: '', phoneId, waba, connected: true });
         commit('integrations');
         closeModal(); toast(t('itg.metaOk'), 'success');
         rerender();
@@ -162,7 +171,7 @@ function openGoogleModal() {
         <span class="itg-ic" style="background:#C9A22715;color:#C9A227;border:1.5px solid #C9A22735;margin:0 auto 12px;width:60px;height:60px">${icon('calendar', 30)}</span>
         <p style="font-size:13px">${t('itg.googleDesc')}</p>
       </div>
-      <div class="field"><label>Conta Google</label><input class="input" id="gg-account" value="agenda@vidaplena.com.br"></div>`,
+      <div class="field"><label for="gg-account">${t('itg.googleAccount')}</label><input class="input" id="gg-account" value="${esc(t('itg.googleAccountExample'))}"></div>`,
     footer: `<button class="btn btn-ghost" id="gg-cancel">${t('c.cancel')}</button>
              <button class="btn btn-primary" id="gg-save">${icon('check', 14)} ${t('c.connect')}</button>`,
     onMount: root => {
@@ -190,14 +199,14 @@ function openPayModal() {
     title: t('itg.pay'), subtitle: t('itg.payDesc'), size: 'md',
     body: `
       <div class="field-row">
-        <div class="field"><label>${t('itg.payProvider')}</label>
+        <div class="field"><label for="py-provider">${t('itg.payProvider')}</label>
           <select class="select" id="py-provider">
             ${PAY_PROVIDERS.map(p => `<option ${I.provider === p ? 'selected' : ''}>${p}</option>`).join('')}
           </select></div>
-        <div class="field"><label>${t('itg.payPix')}</label><input class="input" id="py-pix" value="${esc(I.pixKey)}"></div>
+        <div class="field"><label for="py-pix">${t('itg.payPix')}</label><input class="input" id="py-pix" value="${esc(I.pixKey)}"></div>
       </div>
-      <div class="field"><label>${t('itg.payKey')}</label><input class="input" id="py-key" type="password" placeholder="APP_USR-… / sk_live_…"></div>
-      <div class="field"><label>${t('itg.payMethods')}</label>
+      <div class="field"><label for="py-key">${t('itg.payKey')}</label><input class="input" id="py-key" type="password" disabled placeholder="${esc(t('itg.demoSecretPh'))}"></div>
+      <div class="field"><span class="field-label">${t('itg.payMethods')}</span>
         <div class="pay-methods">
           ${PAY_METHODS.map(mm => `<label class="pay-method"><input type="checkbox" data-pym="${mm}" ${I.methods.includes(mm) ? 'checked' : ''}><span>${t('itg.m.' + mm)}</span></label>`).join('')}
         </div>
@@ -225,8 +234,8 @@ function openWebhookModal() {
   const m = openModal({
     title: t('itg.webhook'), subtitle: t('itg.webhookDesc'), size: 'sm',
     body: `
-      <div class="field"><label>${t('itg.webhookUrl')} *</label><input class="input" id="wh-url" value="${esc(I.url)}" placeholder="https://seusistema.com/webhook"></div>
-      <div class="field"><label>Eventos</label>
+      <div class="field"><label for="wh-url">${t('itg.webhookUrl')} *</label><input class="input" id="wh-url" value="${esc(I.url)}" placeholder="${esc(t('itg.webhookExample'))}"></div>
+      <div class="field"><span class="field-label">${t('itg.events')}</span>
         ${['lead.created', 'appointment.booked', 'payment.received', 'chat.escalated'].map((e, i) => `
           <div class="guard-row"><span class="mono" style="font-size:12px">${e}</span><input type="checkbox" checked style="accent-color:#0E9F6E;width:16px;height:16px"></div>`).join('')}
       </div>`,
@@ -236,7 +245,7 @@ function openWebhookModal() {
       root.querySelector('#wh-cancel').onclick = closeModal;
       root.querySelector('#wh-save').onclick = () => {
         const url = root.querySelector('#wh-url').value.trim();
-        if (!url) { toast(t('c.required'), 'warn'); return; }
+        if (!/^https?:\/\//i.test(url)) { toast(t('c.required'), 'warn'); return; }
         I.url = url; I.connected = true;
         commit('integrations');
         closeModal(); toast(t('itg.connectedToast', { name: 'Webhook' }), 'success');
@@ -276,9 +285,12 @@ function wire() {
 
 export default {
   render() {
-    const connected = Object.values(state.integrations).filter(i => i.connected).length;
+    const connected = isApiMode()
+      ? (state.integrationsApi || []).filter(i => i.enabled).length
+      : Object.values(state.integrations).filter(i => i.connected).length;
     return `
-      ${sectionHead(t('itg.title'), t('itg.sub'), badge(`${connected}/6 ${t('c.connected').toLowerCase()}`, 'green', 'plug'))}
+      ${sectionHead(t('itg.title'), t('itg.sub'), `${badge(isApiMode() ? t('app.sandbox') : t('app.demo'), 'gold', isApiMode() ? 'shield' : 'flask')}${badge(`${connected}/6 ${t('c.connected').toLowerCase()}`, 'green', 'plug')}`)}
+      <div class="rep-insight">${icon(isApiMode() ? 'shield' : 'flask', 22)}<div><b>${isApiMode() ? t('app.sandbox') : t('app.demo')}</b><p>${isApiMode() ? t('app.sandboxNotice') : t('itg.demoNotice')}${can('integrations:write') ? '' : ' ' + t('c.readOnly')}</p></div></div>
       <div class="rep-insight">
         ${icon('whatsapp', 22)}
         <div><b>${t('itg.qr')} × ${t('itg.meta')}</b><p>${t('itg.qrDesc')} ${t('itg.metaDesc')}</p></div>

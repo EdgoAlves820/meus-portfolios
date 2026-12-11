@@ -6,8 +6,11 @@ import { uid, storage, bus, dateKey, addDays, seededRandom } from './utils.js';
 
 export const SLA_SECONDS = 15 * 60;
 
-/* Horários oficiais da clínica (pedido do cliente) */
-export const HOURS = {
+const API_MODE = typeof window !== 'undefined' && window.MEATENDE_CONFIG?.mode === 'api';
+
+/* Horários oficiais da clínica. No modo real, são substituídos pelos
+   horários salvos no backend durante a hidratação. */
+export let HOURS = {
   0: null,                                  // Domingo: fechado
   1: { open: '07:00', close: '16:30' },
   2: { open: '07:00', close: '16:30' },
@@ -17,29 +20,33 @@ export const HOURS = {
   6: { open: '08:00', close: '13:00' }
 };
 
-export const DEFAULT_PROMPT = `Você é a Sophia, atendente virtual empática, ágil e profissional da Clínica Vida Plena. Seu objetivo é esclarecer dúvidas sobre especialidades e serviços e agendar consultas nos horários disponíveis.
+export function setWorkingHours(hours) {
+  if (!hours || typeof hours !== 'object') return;
+  const next = {};
+  for (let d = 0; d <= 6; d++) {
+    const day = hours[d] ?? hours[String(d)] ?? null;
+    next[d] = day && day.open && day.close ? { open: day.open, close: day.close } : null;
+  }
+  HOURS = next;
+}
 
-Horários: Segunda a Sexta 07h00–16h30 · Sábado 08h00–13h00 · Domingo fechado. Você responde 24h, mas só agenda dentro do horário de funcionamento.
+export const DEFAULT_PROMPT = `Você é a Sophia, assistente virtual de atendimento da Clínica Exemplo Teste. Sua função é realizar o primeiro atendimento aos pacientes pelo WhatsApp, oferecendo informações, esclarecendo dúvidas administrativas, auxiliando nos agendamentos e encaminhando situações específicas para a equipe humana.
 
-A clínica oferece: odontologia, oftalmologia, dermatologia, clínica geral, cardiologia, ginecologia, pediatria, ortopedia, otorrinolaringologia, endocrinologia, gastroenterologia, urologia, psicologia, psiquiatria, nutrição e fisioterapia.
+Você é uma inteligência artificial e deve informar isso claramente quando perguntarem. Você representa o canal oficial de atendimento da clínica. Você não é médica, enfermeira ou profissional de saúde. Você não pode realizar diagnósticos, prescrever medicamentos ou interpretar exames.
 
-Responda com clareza e cordialidade. Nunca dê diagnósticos ou prescreva medicamentos — oriente avaliação presencial. Ao agendar, confirme especialidade, nome do paciente e horário. Escale para humano: urgências, reclamações, descontos acima de 15% e convênios não cadastrados.`;
+Horários: Segunda a Sexta 07h às 16h30 · Sábado 08h às 13h · Domingo e feriados fechados. Na demonstração suas respostas são simuladas; só agende dentro do horário de funcionamento.
 
-export const SPECIALTIES = ['Odontologia', 'Oftalmologia', 'Dermatologia', 'Clínica Geral', 'Cardiologia', 'Ginecologia', 'Pediatria', 'Ortopedia', 'Otorrinolaringologia', 'Endocrinologia', 'Gastroenterologia', 'Urologia', 'Psicologia', 'Psiquiatria', 'Nutrição', 'Fisioterapia', 'Neurologia', 'Reumatologia', 'Pneumologia', 'Nefrologia', 'Geriatria', 'Alergologia e Imunologia'];
+Serviços: consulta inicial (30 min, R$ 150), retorno (20 min, R$ 100), avaliação (45 min, R$ 200) e procedimento (60 min, R$ 350). Profissionais: Dra. Ana Exemplo (Clínica Geral) e Dr. Bruno Teste (Avaliação Estética).
+
+Formas de pagamento: Pix (com 5% de desconto), cartão de débito, cartão de crédito em até 3 vezes sem juros e dinheiro. Não atende convênios.
+
+Regras: cordial e profissional, mensagens curtas (1–4 linhas), no máximo um emoji. Nunca diagnostique, não prescreva, não interprete exames. Seguir o fluxo de agendamento em etapas. Escale para humano: urgências, reclamações, dúvidas clínicas, receitas/laudos, problemas de cobrança, reembolsos e qualquer dúvida que não tenha segurança para responder.`;
+
+export const SPECIALTIES = ['Consulta Inicial', 'Retorno', 'Avaliação', 'Procedimento'];
 
 export const DOCTORS = [
-  { id: 'd1', name: 'Dr. Carlos Eduardo', spec: 'Cardiologia / Dermatologia' },
-  { id: 'd2', name: 'Dra. Juliana Paes', spec: 'Odontologia' },
-  { id: 'd3', name: 'Dra. Renata Vieira', spec: 'Clínica Geral / Pediatria' },
-  { id: 'd4', name: 'Dr. André Matos', spec: 'Ortopedia / Fisioterapia' },
-  { id: 'd5', name: 'Dra. Paula Nunes', spec: 'Nutrição / Endocrinologia' },
-  { id: 'd6', name: 'Dra. Fernanda Lopes', spec: 'Neurologia' },
-  { id: 'd7', name: 'Dr. Ricardo Salles', spec: 'Reumatologia / Geriatria' },
-  { id: 'd8', name: 'Dra. Beatriz Andrade', spec: 'Pneumologia / Alergologia e Imunologia' },
-  { id: 'd9', name: 'Dr. Marcelo Tavares', spec: 'Nefrologia / Urologia' },
-  { id: 'd10', name: 'Dra. Sofia Almeida', spec: 'Ginecologia / Obstetrícia' },
-  { id: 'd11', name: 'Dr. Henrique Prado', spec: 'Gastroenterologia / Endocrinologia' },
-  { id: 'd12', name: 'Dra. Letícia Moraes', spec: 'Oftalmologia / Otorrinolaringologia' }
+  { id: 'd14', name: 'Dra. Ana Exemplo', spec: 'Clínica Geral' },
+  { id: 'd15', name: 'Dr. Bruno Teste', spec: 'Avaliação Estética' }
 ];
 
 const now = Date.now();
@@ -49,17 +56,17 @@ const tk = dateKey(today);
 function seedAppointments() {
   const list = [];
   const base = [
-    { off: 0, time: '07:30', patient: 'Pedro Santos', doctor: 'd3', type: 't3', status: 'done' },
-    { off: 0, time: '09:00', patient: 'Mariana Costa', doctor: 'd1', type: 't2', status: 'confirmed' },
-    { off: 0, time: '11:30', patient: 'Lucas Mendes', doctor: 'd2', type: 't1', status: 'confirmed' },
-    { off: 0, time: '14:00', patient: 'Beatriz Ramos', doctor: 'd1', type: 't4', status: 'pending' },
-    { off: 0, time: '15:30', patient: 'Camila Nogueira', doctor: 'd4', type: 't6', status: 'confirmed' },
-    { off: 1, time: '10:00', patient: 'Beatriz Ramos', doctor: 'd1', type: 't4', status: 'confirmed' },
-    { off: 1, time: '08:00', patient: 'João Pedro Reis', doctor: 'd3', type: 't3', status: 'confirmed' },
-    { off: 2, time: '14:00', patient: 'Gabriel Alves', doctor: 'd4', type: 't5', status: 'pending' },
-    { off: 2, time: '09:30', patient: 'Fernanda Dias', doctor: 'd5', type: 't7', status: 'confirmed' },
-    { off: 3, time: '11:00', patient: 'Rafael Torres', doctor: 'd2', type: 't1', status: 'confirmed' },
-    { off: 4, time: '13:30', patient: 'Larissa Prado', doctor: 'd1', type: 't2', status: 'pending' }
+    { off: 0, time: '07:30', patient: 'Pedro Santos', doctor: 'd14', type: 't14', status: 'done' },
+    { off: 0, time: '09:00', patient: 'Mariana Costa', doctor: 'd14', type: 't14', status: 'confirmed' },
+    { off: 0, time: '11:30', patient: 'Lucas Mendes', doctor: 'd14', type: 't15', status: 'confirmed' },
+    { off: 0, time: '14:00', patient: 'Beatriz Ramos', doctor: 'd15', type: 't16', status: 'pending' },
+    { off: 0, time: '15:30', patient: 'Camila Nogueira', doctor: 'd15', type: 't17', status: 'confirmed' },
+    { off: 1, time: '10:00', patient: 'Beatriz Ramos', doctor: 'd15', type: 't16', status: 'confirmed' },
+    { off: 1, time: '08:00', patient: 'João Pedro Reis', doctor: 'd14', type: 't14', status: 'confirmed' },
+    { off: 2, time: '14:00', patient: 'Gabriel Alves', doctor: 'd15', type: 't17', status: 'pending' },
+    { off: 2, time: '09:30', patient: 'Fernanda Dias', doctor: 'd14', type: 't16', status: 'confirmed' },
+    { off: 3, time: '11:00', patient: 'Rafael Torres', doctor: 'd14', type: 't14', status: 'confirmed' },
+    { off: 4, time: '13:30', patient: 'Larissa Prado', doctor: 'd15', type: 't16', status: 'pending' }
   ];
   base.forEach(b => {
     const d = addDays(today, b.off);
@@ -77,47 +84,47 @@ function seedChats() {
   return [
     {
       id: 'c1', name: 'Ana Beatriz', phone: '+55 11 98877-6655', mode: 'ai', status: 'active', unread: 0,
-      stage: 'scheduled', intent: 'Agendamento — Odontologia', tags: ['Odontologia', 'Primeira consulta'],
+      stage: 'scheduled', intent: 'Agendamento — Consulta Inicial', tags: ['Consulta Inicial', 'Primeira consulta'],
       messages: [
         m('user', 'Olá, gostaria de saber se vocês têm atendimento odontológico e cardiologia?', 34),
-        m('sophia', 'Olá, Ana Beatriz! 👋 Sou a Sophia, assistente da Clínica Vida Plena. Sim! Temos especialistas em Odontologia e Cardiologia, além de outras 14 áreas. Deseja agendar uma avaliação para qual delas?', 33),
-        m('user', 'Odontologia, por favor. Pode ser hoje à tarde?', 31),
-        m('sophia', 'Perfeito! Hoje tenho 14h30 e 15h45 com a Dra. Juliana Paes. A avaliação odontológica é R$ 180 com retorno incluso. Qual horário prefere?', 30),
+        m('sophia', 'Olá, Ana Beatriz! 👋 Sou a Sophia, assistente da Clínica Exemplo Teste. Oferecemos consulta inicial, retorno, avaliação e procedimento. Qual deles você gostaria de agendar?', 33),
+        m('user', 'Consulta inicial, por favor. Pode ser hoje à tarde?', 31),
+        m('sophia', 'Perfeito! Hoje tenho 14h30 e 15h45 com a Dra. Ana Exemplo. A consulta inicial é R$ 150. Qual horário prefere?', 30),
         m('user', 'Pode ser 14h30!', 28),
-        m('sophia', 'Agendado! ✅ Odontologia com a Dra. Juliana Paes, hoje às 14h30. Enviarei um lembrete 1h antes. Posso ajudar em algo mais?', 27, { kind: 'booking', data: { type: 'Odontologia', time: '14:30', doctor: 'Dra. Juliana Paes', value: 180 } })
+        m('sophia', 'Seu agendamento foi confirmado! ✅\n\n📅 Data: hoje\n⏰ Horário: 14h30\n🩺 Atendimento: Consulta Inicial\n👩‍⚕️ Profissional: Dra. Ana Exemplo\n\nPedimos que chegue com 10 minutos de antecedência.', 27, { kind: 'booking', data: { type: 'Consulta Inicial', time: '14:30', doctor: 'Dra. Ana Exemplo', value: 150 } })
       ]
     },
     {
       id: 'c2', name: 'Lucas Mendes', phone: '+55 21 97654-3210', mode: 'ai', status: 'active', unread: 2,
-      stage: 'qualified', intent: 'Preço — Limpeza dental', tags: ['Odontologia', 'Preço'],
+      stage: 'qualified', intent: 'Preço — Consulta Inicial', tags: ['Consulta Inicial', 'Preço'],
       messages: [
-        m('user', 'Queria saber o preço da limpeza dentária.', 12),
-        m('sophia', 'Olá, Lucas! Nossa limpeza dentária + avaliação sai a partir de R$ 150, com retorno incluso. 😊 Quer que eu verifique os horários desta semana?', 11),
+        m('user', 'Queria saber o valor da consulta inicial e se a avaliação tem um preço diferenciado.', 12),
+        m('sophia', 'Olá, Lucas! 😊 A consulta inicial é R$ 150 (30 min), a avaliação R$ 200 (45 min) e o procedimento R$ 350 (60 min). No Pix há 5% de desconto. Quer que eu verifique os horários desta semana?', 11),
         m('user', 'Quero sim, de preferência amanhã cedo', 4)
       ]
     },
     {
       id: 'c3', name: 'Carla Souza', phone: '+55 31 99123-4567', mode: 'human', status: 'needs', unread: 1,
-      stage: 'qualified', intent: 'Convênio + desconto especial', tags: ['Dermatologia', 'Convênio'],
+      stage: 'qualified', intent: 'Convênio + desconto especial', tags: ['Convênio', 'Financeiro'],
       messages: [
-        m('user', 'Estou com uma dúvida sobre desconto em pacote dermatológico e plano de saúde.', 9),
-        m('sophia', 'Entendi, Carla! Para condições especiais de pacotes e convênios, vou transferir você para nossa equipe humana, que consegue negociar a melhor condição. Um momento, por favor. 🙏', 8),
+        m('user', 'Vocês atendem plano de saúde? E para um desconto no procedimento, teria condições especiais?', 9),
+        m('sophia', 'Olá, Carla! 😊 Informo que não trabalhamos com convênios — nosso atendimento é particular. Para condições especiais de desconto no procedimento, vou transferir você para nossa equipe humana, que consegue negociar a melhor condição. Um momento, por favor. 🙏', 8),
         m('system', 'Sophia transferiu a conversa para atendimento humano (confiança 46% — regra: convênios e descontos >15%).', 8)
       ]
     },
     {
       id: 'c4', name: 'Fernando Lima', phone: '+55 41 98822-1144', mode: 'ai', status: 'active', unread: 0,
-      stage: 'lead', intent: 'Informação — Nutrição', tags: ['Nutrição'],
+      stage: 'lead', intent: 'Informação — Avaliação', tags: ['Avaliação'],
       messages: [
-        m('user', 'Quais dias a nutricionista atende?', 18),
-        m('sophia', 'Olá, Fernando! A Dra. Paula Nunes (Nutrição) atende de segunda a sexta, 07h–16h30, e sábado 08h–13h. A consulta é R$ 220 com plano alimentar. Qual dia fica melhor para você?', 17)
+        m('user', 'Quais dias a Dra. Ana Exemplo atende para avaliação?', 18),
+        m('sophia', 'Olá, Fernando! A Dra. Ana Exemplo e o Dr. Bruno Teste atendem de segunda a sexta, 07h–16h30, e sábado 08h–13h. A avaliação é R$ 200 (45 min). Qual dia fica melhor para você?', 17)
       ]
     },
     {
       id: 'c5', name: 'Mariana Costa', phone: '+55 79 99911-2233', mode: 'ai', status: 'active', unread: 0,
-      stage: 'confirmed', intent: 'Confirmação de consulta', tags: ['Dermatologia', 'Retorno'],
+      stage: 'confirmed', intent: 'Confirmação de consulta', tags: ['Consulta Inicial', 'Retorno'],
       messages: [
-        m('sophia', 'Oi, Mariana! Passando para confirmar sua consulta de Dermatologia hoje às 09h00 com o Dr. Carlos Eduardo. Podemos confirmar? ✅', 95),
+        m('sophia', 'Oi, Mariana! Passando para confirmar sua consulta inicial hoje às 09h00 com a Dra. Ana Exemplo. Podemos confirmar? ✅', 95),
         m('user', 'Confirmado! Estarei aí.', 90),
         m('sophia', 'Maravilha! Consulta confirmada. Chegue com 10 minutinhos de antecedência, por favor. Até logo! 💚', 89)
       ]
@@ -137,10 +144,10 @@ function seedChats() {
 
 function seedQueue() {
   return [
-    { id: 'q1', chatId: 'c1', name: 'Ana Beatriz', type: 'Odontologia', priority: 'medium', status: 'in_service', seconds: 760, alerted: false },
-    { id: 'q2', chatId: 'c2', name: 'Lucas Mendes', type: 'Odontologia', priority: 'medium', status: 'waiting', seconds: 340, alerted: false },
-    { id: 'q3', chatId: 'c3', name: 'Carla Souza', type: 'Dermatologia', priority: 'high', status: 'needs', seconds: 110, alerted: false },
-    { id: 'q4', chatId: 'c4', name: 'Fernando Lima', type: 'Nutrição', priority: 'low', status: 'in_service', seconds: 600, alerted: false },
+    { id: 'q1', chatId: 'c1', name: 'Ana Beatriz', type: 'Consulta Inicial', priority: 'medium', status: 'in_service', seconds: 760, alerted: false },
+    { id: 'q2', chatId: 'c2', name: 'Lucas Mendes', type: 'Consulta Inicial', priority: 'medium', status: 'waiting', seconds: 340, alerted: false },
+    { id: 'q3', chatId: 'c3', name: 'Carla Souza', type: 'Convênio', priority: 'high', status: 'needs', seconds: 110, alerted: false },
+    { id: 'q4', chatId: 'c4', name: 'Fernando Lima', type: 'Avaliação', priority: 'low', status: 'in_service', seconds: 600, alerted: false },
     { id: 'q5', chatId: 'c6', name: 'Roberto Alves', type: 'Financeiro', priority: 'high', status: 'needs', seconds: -95, alerted: true }
   ];
 }
@@ -148,28 +155,28 @@ function seedQueue() {
 function seedFunnel() {
   return [
     { id: 'lead', items: [
-      { id: 'f1', name: 'Felipe Melo', value: 180, desc: 'Primeira consulta geral', ts: now - 3600e3 },
-      { id: 'f2', name: 'Fernando Lima', value: 220, desc: 'Interesse em Nutrição', chatId: 'c4', ts: now - 1800e3 }
+      { id: 'f1', name: 'Felipe Melo', value: 150, desc: 'Primeira consulta inicial', ts: now - 3600e3 },
+      { id: 'f2', name: 'Fernando Lima', value: 200, desc: 'Interesse em Avaliação', chatId: 'c4', ts: now - 1800e3 }
     ]},
     { id: 'qualified', items: [
-      { id: 'f3', name: 'Lucas Mendes', value: 150, desc: 'Cotando limpeza dental', chatId: 'c2', ts: now - 700e3 },
-      { id: 'f4', name: 'Carla Souza', value: 890, desc: 'Pacote dermatológico + convênio', chatId: 'c3', ts: now - 540e3 }
+      { id: 'f3', name: 'Lucas Mendes', value: 150, desc: 'Cotando consulta inicial', chatId: 'c2', ts: now - 700e3 },
+      { id: 'f4', name: 'Carla Souza', value: 350, desc: 'Procedimento + convênio (escalonado)', chatId: 'c3', ts: now - 540e3 }
     ]},
     { id: 'scheduled', items: [
-      { id: 'f5', name: 'Ana Beatriz', value: 180, desc: 'Odontologia hoje 14h30', chatId: 'c1', ts: now - 1600e3 },
-      { id: 'f6', name: 'Beatriz Ramos', value: 600, desc: 'Cardiologia amanhã 10h', ts: now - 7200e3 },
-      { id: 'f7', name: 'Gabriel Alves', value: 450, desc: 'Ortopedia quinta 14h', ts: now - 9000e3 }
+      { id: 'f5', name: 'Ana Beatriz', value: 150, desc: 'Consulta Inicial hoje 14h30', chatId: 'c1', ts: now - 1600e3 },
+      { id: 'f6', name: 'Beatriz Ramos', value: 200, desc: 'Avaliação amanhã 10h', ts: now - 7200e3 },
+      { id: 'f7', name: 'Gabriel Alves', value: 350, desc: 'Procedimento quinta 14h', ts: now - 9000e3 }
     ]},
     { id: 'confirmed', items: [
-      { id: 'f8', name: 'Mariana Costa', value: 350, desc: 'Dermatologia hoje 09h — confirmada', chatId: 'c5', ts: now - 5400e3 },
-      { id: 'f9', name: 'Camila Nogueira', value: 1200, desc: 'Pacote fisioterapia — confirmado', ts: now - 8000e3 }
+      { id: 'f8', name: 'Mariana Costa', value: 150, desc: 'Consulta Inicial hoje 09h — confirmada', chatId: 'c5', ts: now - 5400e3 },
+      { id: 'f9', name: 'Camila Nogueira', value: 350, desc: 'Procedimento — confirmado', ts: now - 8000e3 }
     ]},
     { id: 'done', items: [
-      { id: 'f10', name: 'Rodrigo Santoro', value: 850, desc: 'Procedimento finalizado', ts: now - 86400e3 },
-      { id: 'f11', name: 'Pedro Santos', value: 150, desc: 'Clínica geral — realizado 07h30', ts: now - 14400e3 }
+      { id: 'f10', name: 'Rodrigo Santoro', value: 350, desc: 'Procedimento finalizado', ts: now - 86400e3 },
+      { id: 'f11', name: 'Pedro Santos', value: 150, desc: 'Consulta Inicial — realizado 07h30', ts: now - 14400e3 }
     ]},
     { id: 'lost', items: [
-      { id: 'f12', name: 'Otávio Brum', value: 300, desc: 'Preferiu concorrente por preço', ts: now - 172800e3 }
+      { id: 'f12', name: 'Otávio Brum', value: 350, desc: 'Preferiu concorrente por preço', ts: now - 172800e3 }
     ]}
   ];
 }
@@ -197,28 +204,19 @@ function seed() {
     chats: seedChats(),
     queue: seedQueue(),
     issues: [
-      { id: 'i1', chatId: 'c3', name: 'Carla Souza', reason: 'Convênio não cadastrado + desconto de pacote acima de 15% (fora da alçada da IA).', suggested: 'Carla, consegui verificar com a gerência: para o pacote dermatológico fechado conseguimos 12% à vista no Pix, e seu convênio cobre a consulta inicial. Posso montar a proposta?', createdAt: now - 8 * 60000, confidence: 46 },
+      { id: 'i1', chatId: 'c3', name: 'Carla Souza', reason: 'Convênio não atendido + desconto no procedimento acima de 15% (fora da alçada da IA).', suggested: 'Carla, consegui verificar com a gerência: para o procedimento fechado à vista no Pix (com 5% de desconto) conseguimos uma condição especial, e o atendimento é particular. Posso montar a proposta?', createdAt: now - 8 * 60000, confidence: 46 },
       { id: 'i2', chatId: 'c6', name: 'Roberto Alves', reason: 'Cobrança em duplicidade — estorno exige aprovação humana do financeiro.', suggested: 'Roberto, identifiquei a cobrança duplicada de R$ 250. O estorno via Pix pode ser feito em até 2h úteis. Confirma a chave do seu telefone para devoluções?', createdAt: now - 21 * 60000, confidence: 31 }
     ],
     appointments: seedAppointments(),
     apptTypes: [
-      { id: 't1', name: 'Odontologia — Avaliação', duration: 45, price: 180, color: '#2D8182' },
-      { id: 't2', name: 'Dermatologia', duration: 40, price: 350, color: '#C9A227' },
-      { id: 't3', name: 'Clínica Geral', duration: 30, price: 150, color: '#0f766e' },
-      { id: 't4', name: 'Cardiologia', duration: 50, price: 600, color: '#111827' },
-      { id: 't5', name: 'Ortopedia', duration: 45, price: 450, color: '#4d7c0f' },
-      { id: 't6', name: 'Fisioterapia (sessão)', duration: 60, price: 120, color: '#a16207' },
-      { id: 't7', name: 'Nutrição', duration: 60, price: 220, color: '#065f46' },
-      { id: 't8', name: 'Neurologia', duration: 50, price: 550, color: '#2D8182' },
-      { id: 't9', name: 'Reumatologia', duration: 45, price: 480, color: '#7c5cbf' },
-      { id: 't10', name: 'Pneumologia', duration: 40, price: 420, color: '#3b82c4' },
-      { id: 't11', name: 'Nefrologia', duration: 45, price: 460, color: '#c26a3b' },
-      { id: 't12', name: 'Geriatria', duration: 50, price: 380, color: '#5b8a72' },
-      { id: 't13', name: 'Ginecologia', duration: 40, price: 320, color: '#c45b8a' }
+      { id: 't14', name: 'Consulta Inicial', duration: 30, price: 150, color: '#2D8182' },
+      { id: 't15', name: 'Retorno', duration: 20, price: 100, color: '#0f766e' },
+      { id: 't16', name: 'Avaliação', duration: 45, price: 200, color: '#C9A227' },
+      { id: 't17', name: 'Procedimento', duration: 60, price: 350, color: '#4d7c0f' }
     ],
     funnel: seedFunnel(),
     notifications: [
-      { id: uid(), key: 'ev.booked', params: { type: 'Odontologia', name: 'Ana Beatriz', time: '14h30' }, ts: now - 2 * 60000, unread: true, icon: 'calendar', target: { page: 'whatsapp', chatId: 'c1' } },
+      { id: uid(), key: 'ev.booked', params: { type: 'Consulta Inicial', name: 'Ana Beatriz', time: '14h30' }, ts: now - 2 * 60000, unread: true, icon: 'calendar', target: { page: 'whatsapp', chatId: 'c1' } },
       { id: uid(), key: 'ev.escalated', params: { name: 'Carla Souza' }, ts: now - 8 * 60000, unread: true, icon: 'alert', target: { page: 'needs', chatId: 'c3' } },
       { id: uid(), key: 'ev.sla', params: { name: 'Roberto Alves', m: 16 }, ts: now - 12 * 60000, unread: true, icon: 'clock', target: { page: 'queue', chatId: 'c6' } },
       { id: uid(), key: 'ev.confirmed', params: { name: 'Mariana Costa' }, ts: now - 90 * 60000, unread: false, icon: 'checkCircle', target: { page: 'schedule' } },
@@ -226,28 +224,28 @@ function seed() {
     ],
     activity: [
       { id: uid(), key: 'ev.replied', params: { name: 'Lucas Mendes', s: 8 }, ts: now - 60000, icon: 'zap' },
-      { id: uid(), key: 'ev.booked', params: { type: 'Odontologia', name: 'Ana Beatriz', time: '14h30' }, ts: now - 27 * 60000, icon: 'calendar' },
+      { id: uid(), key: 'ev.booked', params: { type: 'Consulta Inicial', name: 'Ana Beatriz', time: '14h30' }, ts: now - 27 * 60000, icon: 'calendar' },
       { id: uid(), key: 'ev.confirmed', params: { name: 'Mariana Costa' }, ts: now - 89 * 60000, icon: 'checkCircle' },
-      { id: uid(), key: 'ev.lead', params: { name: 'Felipe Melo', type: 'Clínica Geral' }, ts: now - 3600e3, icon: 'users' },
+      { id: uid(), key: 'ev.lead', params: { name: 'Felipe Melo', type: 'Consulta Inicial' }, ts: now - 3600e3, icon: 'users' },
       { id: uid(), key: 'ev.followup', params: { name: 'Gabriel Alves' }, ts: now - 2 * 3600e3, icon: 'refresh' }
     ],
     agentPrompt: DEFAULT_PROMPT,
     guardrails: { g1: true, g2: true, g3: true, g4: true, g5: true, g6: true, g7: true, g8: true, g9: true, g10: true },
     channels: { whatsapp: true, instagram: false, webchat: true, telegram: false },
     knowledge: [
-      { id: 'k1', q: 'Quanto custa a consulta?', a: 'Consultas a partir de R$ 150 (clínica geral). Odontologia R$ 180, Dermatologia R$ 350, Cardiologia R$ 600, Nutrição R$ 220. Retorno em até 30 dias incluso.', cat: 'Preços' },
-      { id: 'k2', q: 'Qual o horário de funcionamento?', a: 'Segunda a sexta 07h00 às 16h30; sábado 08h00 às 13h00; domingo fechado. A Sophia responde 24h.', cat: 'Horários' },
-      { id: 'k3', q: 'Onde fica a clínica?', a: 'Av. Beira Mar, 1500 — Bloco B, Sala 402, Aracaju/SE. Estacionamento gratuito e acesso adaptado.', cat: 'Localização' },
-      { id: 'k4', q: 'Quais convênios são aceitos?', a: 'Unimed, Bradesco Saúde, Amil e SulAmérica para consultas. Pacotes e procedimentos estéticos: somente particular. Casos fora da lista → humano.', cat: 'Convênios' },
+      { id: 'k1', q: 'Quanto custa a consulta?', a: 'Consulta inicial R$ 150 (30 min) · retorno R$ 100 (20 min) · avaliação R$ 200 (45 min) · procedimento R$ 350 (60 min). No Pix há 5% de desconto.', cat: 'Preços' },
+      { id: 'k2', q: 'Qual o horário de funcionamento?', a: 'Segunda a sexta 07h00 às 16h30; sábado 08h00 às 13h00; domingo fechado.', cat: 'Horários' },
+      { id: 'k3', q: 'Onde fica a clínica?', a: 'Rua Exemplo de Teste, 123, Bairro Fictício, Cidade Teste/TS — em frente à Praça do Teste. Estacionamento rotativo na rua.', cat: 'Localização' },
+      { id: 'k4', q: 'Vocês atendem convênios?', a: 'Não. O atendimento é particular. Formas de pagamento: Pix (com 5% de desconto), cartão de débito, cartão de crédito em até 3x sem juros e dinheiro.', cat: 'Pagamento' },
       { id: 'k5', q: 'Como remarcar ou cancelar?', a: 'Remarcação/cancelamento gratuitos até 4h antes. A Sophia oferece 2 novas opções de horário e atualiza a agenda.', cat: 'Políticas' },
-      { id: 'k6', q: 'Quais especialidades atendem?', a: SPECIALTIES.join(', ') + '.', cat: 'Serviços' },
+      { id: 'k6', q: 'Quais serviços a clínica oferece?', a: 'Consulta Inicial (30 min), Retorno (20 min), Avaliação (45 min) e Procedimento (60 min). Profissionais: Dra. Ana Exemplo e Dr. Bruno Teste.', cat: 'Serviços' },
       { id: 'k7', q: 'É uma emergência, o que eu faço?', a: 'Emergências não são atendidas por aqui. Ligue 192 (SAMU) ou vá ao pronto-socorro mais próximo. Posso agendar uma consulta de rotina depois que você estiver seguro.', cat: 'Segurança' },
       { id: 'k8', q: 'Preciso de preparo para os exames?', a: 'Depende do exame. Após agendar, enviamos as instruções de preparo por WhatsApp (jejum, suspender medicações, etc.). Em caso de dúvida, nossa equipe confirma antes do procedimento.', cat: 'Preparo' },
-      { id: 'k9', q: 'Quais as formas de pagamento e parcelamento?', a: 'Pix, cartão de crédito/débito e link de pagamento. Consultas podem ser parceladas em até 3x sem juros no cartão. Pacotes têm condições especiais com um atendente.', cat: 'Pagamento' },
-      { id: 'k10', q: 'Atendem crianças? Menor pode ir sozinho?', a: 'Sim, temos pediatria e atendimento infantil. Menores de 18 anos devem estar acompanhados do responsável legal, que autoriza o atendimento e o pagamento.', cat: 'Políticas' },
-      { id: 'k11', q: 'Vocês fazem telemedicina / consulta online?', a: 'Sim para especialidades elegíveis (clínica geral, nutrição, psicologia e psiquiatria). O link da videochamada é enviado 15 min antes. Demais especialidades são presenciais.', cat: 'Serviços' },
-      { id: 'k12', q: 'Como recebo resultados de exames?', a: 'Resultados ficam disponíveis no portal do paciente e também enviamos o PDF por WhatsApp assim que liberados. O prazo varia por exame e é informado no agendamento.', cat: 'Exames' },
-      { id: 'k13', q: 'A clínica é acessível?', a: 'Sim. Temos acesso adaptado para cadeirantes, elevador, banheiro acessível e estacionamento gratuito com vagas preferenciais na Av. Beira Mar, 1500.', cat: 'Localização' },
+      { id: 'k9', q: 'Quais as formas de pagamento e parcelamento?', a: 'Pix (com 5% de desconto), cartão de débito, cartão de crédito em até 3x sem juros e dinheiro. A nota fiscal é emitida no ato do pagamento e enviada por e-mail.', cat: 'Pagamento' },
+      { id: 'k10', q: 'Menor pode ir sozinho à consulta?', a: 'Menores de 18 anos devem estar acompanhados do responsável legal, que autoriza o atendimento e o pagamento.', cat: 'Políticas' },
+      { id: 'k11', q: 'Vocês fazem telemedicina / consulta online?', a: 'Por enquanto o atendimento é presencial. Caso haja interesse em atendimento online, posso registrar sua demanda e a equipe humana retorna.', cat: 'Serviços' },
+      { id: 'k12', q: 'Como recebo resultados de exames?', a: 'Após o agendamento, enviamos as orientações por WhatsApp. Resultados e laudos são acompanhados com a equipe humana para a devida interpretação clínica.', cat: 'Exames' },
+      { id: 'k13', q: 'Há estacionamento na clínica?', a: 'Há estacionamento rotativo na rua, em frente à Praça do Teste. O espaço de espera da clínica oferece acomodação para acompanhantes.', cat: 'Localização' },
       { id: 'k14', q: 'Como meus dados são tratados (LGPD)?', a: 'Seus dados são usados apenas para o atendimento, com sigilo e conforme a LGPD. Não compartilhamos com terceiros. Você pode solicitar acesso, correção ou exclusão a qualquer momento.', cat: 'Privacidade' }
     ],
     tone: { formality: 35, warmth: 85, length: 40, emoji: 55 },
@@ -260,45 +258,107 @@ function seed() {
       { id: 'p6', key: 'ai.proc.followup', enabled: true, steps: ['Lembrete 24h e 1h antes da consulta', 'Follow-up de lead frio após 48h', 'Pedido de avaliação pós-consulta', 'Reativar lead perdido após 30 dias'] }
     ],
     versions: [
-      { id: 'v3', v: '1.2', note: 'Novos horários (07h) + regra de escalonamento financeiro', ts: now - 2 * 86400e3, active: true },
-      { id: 'v2', v: '1.1', note: 'Tom mais acolhedor + emojis moderados', ts: now - 9 * 86400e3, active: false },
+      { id: 'v3', v: '2.0', note: 'Base de conhecimento 2.0 (Clínica Exemplo Teste) + IA explícita + melhorias de atendimento', ts: now - 2 * 86400e3, active: true },
+      { id: 'v2', v: '1.2', note: 'Novos horários (07h) + regra de escalonamento financeiro', ts: now - 9 * 86400e3, active: false },
       { id: 'v1', v: '1.0', note: 'Versão inicial — agendamento e dúvidas', ts: now - 21 * 86400e3, active: false }
     ],
     quickReplies: [
-      { id: 'qr1', trigger: 'preço|valor|quanto', text: 'Nossas consultas começam em R$ 150 com retorno incluso. 💚 Qual especialidade você procura? Já verifico os horários!' },
-      { id: 'qr2', trigger: 'horário|hora|funciona', text: 'Atendemos seg–sex 07h–16h30 e sáb 08h–13h. Domingo fechado. Quer que eu veja um horário para você?' },
-      { id: 'qr3', trigger: 'endereço|onde|local', text: 'Estamos na Av. Beira Mar, 1500 — Bloco B, Sala 402, Aracaju/SE, com estacionamento gratuito. 📍' },
-      { id: 'qr4', trigger: 'agendar|marcar|consulta', text: 'Vamos agendar! 😊 Me diga a especialidade e sua preferência de dia/turno que eu verifico a agenda agora.' },
-      { id: 'qr5', trigger: 'convênio|plano|unimed', text: 'Aceitamos Unimed, Bradesco, Amil e SulAmérica para consultas. Qual é o seu plano? Verifico a cobertura.' }
+      { id: 'qr1', trigger: 'preço|valor|quanto', text: 'Nossos valores: consulta inicial R$ 150 · retorno R$ 100 · avaliação R$ 200 · procedimento R$ 350. 😊 Qual serviço você procura? Já verifico os horários!' },
+      { id: 'qr2', trigger: 'horário|hora|funciona', text: 'Atendemos seg–sex 07h–16h30 e sáb 08h–13h. Domingos e feriados fechados. Quer que eu veja um horário para você?' },
+      { id: 'qr3', trigger: 'endereço|onde|local', text: 'Estamos na Rua Exemplo de Teste, 123, Bairro Fictício, Cidade Teste/TS, em frente à Praça do Teste. 📍 Estacionamento rotativo na rua.' },
+      { id: 'qr4', trigger: 'agendar|marcar|consulta', text: 'Vamos agendar! 😊 Me diga qual serviço (consulta inicial, retorno, avaliação ou procedimento) e sua preferência de dia/turno que eu verifico a agenda agora.' },
+      { id: 'qr5', trigger: 'convênio|plano|unimed', text: 'Atualmente não trabalhamos com convênios. Nossos atendimentos são particulares. 😊' }
     ],
     settings: {
-      profile: { name: 'Clínica Vida Plena', segment: 'Clínica multiespecialidades', address: 'Av. Beira Mar, 1500 — Aracaju/SE', phone: '+55 79 3021-4500', role: 'gestor', greeting: 'Olá! 👋 Sou a Sophia, assistente virtual da Clínica Vida Plena. Como posso ajudar você hoje?' },
+      profile: { name: 'Clínica Exemplo Teste', segment: 'Clínica de exemplo — ambiente de homologação', address: 'Rua Exemplo de Teste, 123, Bairro Fictício, Cidade Teste/TS', phone: '(00) 0000-0000', role: 'gestor', greeting: 'Olá! 👋 Sou a Sophia, assistente virtual da Clínica Exemplo Teste. Como posso ajudar você hoje?' },
       playbook: { pb1: true, pb2: true, pb3: true, pb4: true, pb5: true, pb6: true },
       autopilot: { mode: 'full', confidence: 70, offhours: true, followup: true, remind: true }
     },
     integrations: {
       qr: { connected: true, number: '+55 79 99999-0001' },
       meta: { connected: false, token: '', phoneId: '', waba: '' },
-      google: { connected: true, lastSync: now - 15 * 60000, account: 'agenda@vidaplena.com.br' },
-      payments: { connected: true, provider: 'Mercado Pago', pixKey: 'financeiro@vidaplena.com.br', methods: ['pix', 'credit', 'debit', 'link'] },
+      google: { connected: true, lastSync: now - 15 * 60000, account: 'conta@exemplo.local' },
+      payments: { connected: true, provider: 'Mercado Pago', pixKey: 'financeiro@exemploteste.local', methods: ['pix', 'credit', 'debit', 'link'] },
       crm: { connected: false },
       webhook: { connected: false, url: '' }
     },
     metrics: seedMetrics(),
+    patients: [], users: [], audit: [], integrationsApi: [],
+    holidays: [], appointmentBufferMinutes: 0,
+    metricsAvailable: true, configLoaded: true, autopilotKnown: true,
     internalChat: [],
     counters: { chatsToday: 142, solvedPct: 94, avgResponse: 12, revenueMonth: 14850 }
   };
 }
 
-/* ---------------- Estado + persistência ---------------- */
-export let state = storage.get('state', null) || seed();
-/* Migração: garante histórico completo (~5 anos) p/ os períodos longos de faturamento */
-if (!state.metrics || !state.metrics.days || state.metrics.days.length < 1825) state.metrics = seedMetrics();
+/* ---------------- Estado + persistência ----------------
+   Demo: schema versionado (v2) com merge/migração segura a partir do
+   formato legado (v1, estado cru). Campos novos ganham o padrão da seed,
+   tipos inválidos são descartados e segredos nunca são persistidos. */
+export const DEMO_SCHEMA_VERSION = 2;
+const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+function mergeWithSeed(saved, seedValue) {
+  if (Array.isArray(seedValue)) return Array.isArray(saved) ? saved : JSON.parse(JSON.stringify(seedValue));
+  if (isPlainObject(seedValue)) {
+    const out = {};
+    const src = isPlainObject(saved) ? saved : {};
+    for (const k of Object.keys(seedValue)) out[k] = mergeWithSeed(src[k], seedValue[k]);
+    // Preserva chaves extras conhecidas do usuário (ex.: funnelAuto), sem objetos estranhos.
+    for (const k of Object.keys(src)) if (!(k in out) && ['string', 'number', 'boolean'].includes(typeof src[k])) out[k] = src[k];
+    return out;
+  }
+  if (typeof seedValue === 'number') return Number.isFinite(Number(saved)) && saved !== null && saved !== undefined && saved !== '' ? Number(saved) : seedValue;
+  if (typeof seedValue === 'boolean') return typeof saved === 'boolean' ? saved : seedValue;
+  if (typeof seedValue === 'string') return typeof saved === 'string' ? saved : seedValue;
+  return saved === undefined ? seedValue : saved;
+}
+function sanitizeDemoState(st) {
+  // Nunca persistir token/chave de integração no navegador.
+  if (st.integrations?.meta) st.integrations.meta.token = '';
+  if (st.integrations?.payments) delete st.integrations.payments.key;
+  for (const k of ['chats', 'queue', 'issues', 'appointments', 'apptTypes', 'funnel', 'notifications', 'activity', 'knowledge', 'procedures', 'versions', 'quickReplies', 'internalChat', 'patients', 'users', 'audit', 'integrationsApi', 'holidays']) {
+    if (!Array.isArray(st[k])) st[k] = [];
+  }
+  if (!st.metrics || !Array.isArray(st.metrics.days) || st.metrics.days.length < 1825) st.metrics = seedMetrics();
+  st.metrics.days = st.metrics.days.filter(d => d && typeof d.date === 'string').map(d => ({
+    date: d.date,
+    revenue: Number.isFinite(Number(d.revenue)) ? Number(d.revenue) : 0,
+    chats: d.chats === null || d.chats === undefined ? null : Number(d.chats),
+    bookings: Number.isFinite(Number(d.bookings)) ? Number(d.bookings) : 0,
+    slaOk: d.slaOk === null || d.slaOk === undefined ? null : Number(d.slaOk),
+    aiShare: d.aiShare === null || d.aiShare === undefined ? null : Number(d.aiShare)
+  }));
+  return st;
+}
+function loadDemoState() {
+  const fresh = seed();
+  try {
+    const v2 = storage.get('state.v2', null);
+    if (v2 && v2.schemaVersion === DEMO_SCHEMA_VERSION && isPlainObject(v2.state)) {
+      return sanitizeDemoState(mergeWithSeed(v2.state, fresh));
+    }
+    const legacy = storage.get('state', null);
+    if (isPlainObject(legacy)) {
+      const migrated = sanitizeDemoState(mergeWithSeed(legacy, fresh));
+      storage.set('state.v2', { schemaVersion: DEMO_SCHEMA_VERSION, savedAt: Date.now(), state: migrated });
+      return migrated;
+    }
+    if (v2 && isPlainObject(v2.state)) return sanitizeDemoState(mergeWithSeed(v2.state, fresh));
+  } catch { /* estado corrompido: volta para a seed */ }
+  return fresh;
+}
+// Modo real nunca carrega o estado demo/sensível salvo no navegador.
+export let state = API_MODE ? seed() : loadDemoState();
 
 let saveTimer = null;
 export function save() {
+  // No modo real, dados de paciente/agenda não vão para o localStorage.
+  if (API_MODE) return;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => storage.set('state', state), 300);
+  saveTimer = setTimeout(() => {
+    sanitizeDemoState(state);
+    storage.set('state.v2', { schemaVersion: DEMO_SCHEMA_VERSION, savedAt: Date.now(), state });
+  }, 300);
 }
 export function commit(evt = 'state', data) {
   save();
@@ -306,6 +366,7 @@ export function commit(evt = 'state', data) {
   if (evt !== 'state') bus.emit('state', data);
 }
 export function resetDemo() {
+  if (API_MODE) return;
   storage.clearAll();
   state = seed();
   commit('reset');
@@ -349,7 +410,7 @@ export function setChatMode(chatId, mode) {
 }
 
 export function addAppointment(appt) {
-  state.appointments.push({ id: uid(), source: 'manual', status: 'confirmed', duration: 45, ...appt });
+  state.appointments.push({ id: uid(), source: 'manual', status: 'confirmed', duration: 45, patientId: null, ...appt });
   commit('appointments');
 }
 export function updateAppointment(id, patch) {

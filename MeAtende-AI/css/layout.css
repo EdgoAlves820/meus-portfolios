@@ -181,9 +181,22 @@
   border-radius: var(--r-lg); box-shadow: var(--sh-lg);
   opacity: 0; visibility: hidden; transform: translateY(-8px) scale(.97);
   transition: all .22s var(--ease); z-index: 80; overflow: hidden;
+  max-height: min(70vh, 640px);
 }
 .dropdown.open { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
+.dropdown.flip-up { top: auto; bottom: calc(100% + 10px); transform-origin: bottom right; }
+.dropdown.open.flip-up { transform: translateY(0) scale(1); }
+.dropdown.open .dd-item,
+.dropdown.open .role-dd-head { padding: 9px 11px; }
 .lang-dd { width: 190px; padding: 6px; }
+.lang-dd.open,
+.role-dd.open { max-height: none; }
+.role-dd { max-height: min(70vh, 520px); overflow-y: auto; overscroll-behavior: contain; }
+.role-dd::-webkit-scrollbar,
+.dropdown::-webkit-scrollbar { width: 8px; }
+.role-dd::-webkit-scrollbar-thumb,
+.dropdown::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 99px; }
+.notif-dd { max-height: none; }
 .dd-item {
   width: 100%; display: flex; align-items: center; gap: 10px;
   padding: 9px 11px; border-radius: var(--r-sm);
@@ -240,3 +253,9 @@
 }
 .scrim.show { opacity: 1; visibility: visible; }
 .only-mobile { display: none !important; }
+
+/* v1.2.0: brand como botão e selo na sidebar/topbar */
+.brand { background: none; border: 0; width: 100%; text-align: left; cursor: pointer; font: inherit; }
+.brand .mode-badge { margin-top: 6px; }
+.tb-right { min-width: 0; }
+.dropdown { max-width: calc(100vw - 16px); }

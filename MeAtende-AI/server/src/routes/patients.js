@@ -3,15 +3,21 @@ const express = require('express');
 const { z } = require('zod');
 const { asyncHandler, authRequired, requirePerm, audit } = require('../middleware');
 
-const schema = z.object({ name: z.string().min(2), phone: z.string().default(''), email: z.string().email().or(z.literal('')).default(''), notes: z.string().default('') });
-const patchSchema = schema.partial();
+const schema = z.object({
+  name: z.string().trim().min(2).max(160),
+  phone: z.string().trim().max(40).default(''),
+  email: z.string().trim().toLowerCase().email().max(254).or(z.literal('')).default(''),
+  notes: z.string().max(2000).default('')
+}).strict();
+const patchSchema = schema.partial().strict();
+const querySchema = z.object({ q: z.string().trim().max(160).optional() }).strict();
 
 function build(prisma) {
   const router = express.Router();
   router.use(authRequired(prisma));
 
   router.get('/', requirePerm('patients:read'), asyncHandler(async (req, res) => {
-    const q = String(req.query.q || '').trim();
+    const { q } = querySchema.parse(req.query);
     const patients = await prisma.patient.findMany({
       where: { clinicId: req.user.clinicId, ...(q ? { OR: [{ name: { contains: q } }, { phone: { contains: q } }] } : {}) },
       orderBy: { name: 'asc' }, take: 200
@@ -35,12 +41,25 @@ function build(prisma) {
     res.json(patient);
   }));
 
+  /* Exclusão (patients:delete): remove o paciente e anonimiza os
+     agendamentos vinculados (patientName/notes) na mesma transação,
+     mantendo o histórico de agenda sem identificar a pessoa.
+     Isso é uma medida de minimização — não é promessa de conformidade
+     total com a LGPD (backups, logs e outros sistemas ficam de fora). */
   router.delete('/:id', requirePerm('patients:delete'), asyncHandler(async (req, res) => {
     const existing = await prisma.patient.findFirst({ where: { id: req.params.id, clinicId: req.user.clinicId } });
     if (!existing) return res.status(404).json({ error: 'Paciente não encontrado.' });
-    await prisma.patient.delete({ where: { id: existing.id } });
-    await audit(prisma, req, 'delete', 'patient', existing.id);
-    res.json({ ok: true });
+    const anonymize = async tx => {
+      await tx.appointment.updateMany({
+        where: { clinicId: req.user.clinicId, patientId: existing.id },
+        data: { patientName: 'Paciente excluído', notes: '' }
+      });
+      await tx.patient.delete({ where: { id: existing.id } });
+    };
+    if (typeof prisma.$transaction === 'function') await prisma.$transaction(anonymize);
+    else await anonymize(prisma);
+    await audit(prisma, req, 'delete', 'patient', existing.id, { anonymizedAppointments: true });
+    res.json({ ok: true, anonymizedAppointments: true });
   }));
 
   return router;

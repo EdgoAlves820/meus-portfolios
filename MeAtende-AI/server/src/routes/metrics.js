@@ -1,30 +1,77 @@
 'use strict';
 const express = require('express');
+const { z } = require('zod');
 const { asyncHandler, authRequired, requirePerm } = require('../middleware');
 
-function dateKey(d) { return d.toISOString().slice(0, 10); }
+/* Métricas honestas (M9): derivadas só dos agendamentos reais.
+   - Janela termina "hoje" no fuso da clínica.
+   - revenue = receita REALIZADA (status done, preço do tipo).
+   - expectedRevenue = prevista (pending/confirmed).
+   - chats/slaOk/aiShare = null (não há conversas reais; integrações são
+     sandbox). O frontend deve tratar null como "sem dados", não zero.
+   - days validado com Zod e limitado a 1..1825 (sem 500). */
+const querySchema = z.object({
+  days: z.coerce.number().int().transform(n => Math.min(1825, Math.max(1, n))).default(90)
+}).strict();
+
+function dateKeyInTimezone(date, timezone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(date);
+  const v = Object.fromEntries(parts.map(p => [p.type, p.value]));
+  return `${v.year}-${v.month}-${v.day}`;
+}
+
+function addDaysKey(key, delta) {
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + delta, 12));
+  return dt.toISOString().slice(0, 10);
+}
 
 function build(prisma) {
   const router = express.Router();
   router.use(authRequired(prisma));
   router.get('/', requirePerm('metrics:read'), asyncHandler(async (req, res) => {
-    const days = Math.min(1825, Math.max(1, Number(req.query.days || 90)));
-    const from = new Date(Date.now() - (days - 1) * 86400000);
-    const fromKey = dateKey(from);
-    const appts = await prisma.appointment.findMany({ where: { clinicId: req.user.clinicId, date: { gte: fromKey }, status: { not: 'cancelled' } }, include: { type: true } });
+    const { days } = querySchema.parse(req.query);
+    const clinic = await prisma.clinic.findUnique({ where: { id: req.user.clinicId } });
+    const timezone = clinic?.timezone || 'America/Sao_Paulo';
+    const todayKey = dateKeyInTimezone(new Date(), timezone);
+    const fromKey = addDaysKey(todayKey, -(days - 1));
+
+    const appts = await prisma.appointment.findMany({
+      where: {
+        clinicId: req.user.clinicId,
+        date: { gte: fromKey, lte: todayKey },
+        status: { not: 'cancelled' }
+      },
+      include: { type: true }
+    });
+
     const map = new Map();
     for (let i = 0; i < days; i++) {
-      const d = new Date(from.getTime() + i * 86400000);
-      map.set(dateKey(d), { date: dateKey(d), revenue: 0, chats: 0, bookings: 0, slaOk: 100, aiShare: 0 });
+      const key = addDaysKey(fromKey, i);
+      map.set(key, {
+        date: key, revenue: 0, expectedRevenue: 0, bookings: 0,
+        chats: null, slaOk: null, aiShare: null
+      });
     }
     for (const a of appts) {
       const row = map.get(a.date);
       if (!row) continue;
       row.bookings += 1;
-      if (a.status === 'done' || a.status === 'confirmed') row.revenue += a.type?.price || 0;
+      const price = a.type?.price || 0;
+      if (a.status === 'done') row.revenue += price;
+      else if (a.status === 'confirmed' || a.status === 'pending') row.expectedRevenue += price;
     }
-    res.json({ days: [...map.values()] });
+    res.json({
+      days: [...map.values()],
+      meta: {
+        timezone, from: fromKey, to: todayKey, source: 'appointments',
+        unavailable: ['chats', 'slaOk', 'aiShare'],
+        note: 'chats/slaOk/aiShare indisponíveis sem conversas reais (integrações em sandbox).'
+      }
+    });
   }));
   return router;
 }
-module.exports = { build };
+module.exports = { build, dateKeyInTimezone, addDaysKey };

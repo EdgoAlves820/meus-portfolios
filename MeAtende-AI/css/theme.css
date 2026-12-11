@@ -29,7 +29,7 @@ html[data-theme="dark"] {
   --gray-100: #1d2c30;
   --gray-200: #243437;
   --gray-300: #35484c;
-  --gray-400: #7e9498;
+  --gray-400: #a7bcbe;
   --gray-500: #9fb4b8;
   --gray-600: #c3d3d6;
   --gray-700: #d8e3e5;
@@ -61,7 +61,9 @@ html[data-theme="dark"] {
 html[data-theme="dark"] ::selection { background: var(--green-300); color: #062225; }
 
 /* ---------------- Badges legíveis no escuro ---------------- */
-html[data-theme="dark"] .badge-dark { background: var(--gray-100); color: var(--gray-800); }
+html[data-theme="dark"] .badge-dark { background: var(--gray-100); color: var(--text); }
+html[data-theme="dark"] .kpi-dark .kpi-ic { background: var(--gray-100); color: var(--text); border-color: var(--gray-200); }
+html[data-theme="dark"] .kpi-label { color: var(--gray-300); }
 html[data-theme="dark"] .badge-gray { color: var(--gray-600); }
 html[data-theme="dark"] .bell-count { border-color: var(--surface); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
 html[data-theme="dark"] .nav-badge-green { background: rgba(74, 159, 161, .28); color: #a9d8d9; border-color: rgba(74, 159, 161, .5); }
@@ -120,3 +122,45 @@ html[data-theme="dark"] .quick-item { background: var(--gray-50); }
 
 /* O QR Code permanece branco para leitura correta */
 html[data-theme="dark"] .qr-frame { background: #fff; }
+
+/* ---------------- Correções de legibilidade no modo escuro ---------------- */
+/* Elementos com fundo branco fixo (#fff) no claro: no escuro usam surface e
+   mantêm o texto claro legível (evitam nomes/textos invisíveis). */
+html[data-theme="dark"] .wa-list-head,
+html[data-theme="dark"] .wa-item,
+html[data-theme="dark"] .wa-item:hover,
+html[data-theme="dark"] .wa-item.active,
+html[data-theme="dark"] .wa-chat-head,
+html[data-theme="dark"] .table,
+html[data-theme="dark"] .tab.active,
+html[data-theme="dark"] .internal-hero,
+html[data-theme="dark"] .dropdown-menu,
+html[data-theme="dark"] .modal-head,
+html[data-theme="dark"] .search-pill:hover,
+html[data-theme="dark"] .list-row,
+html[data-theme="dark"] .list-row:hover,
+html[data-theme="dark"] .issue-card,
+html[data-theme="dark"] .kpi {
+  background: var(--surface);
+}
+html[data-theme="dark"] .issue-card {
+  background: linear-gradient(180deg, var(--gray-100), var(--surface));
+}
+html[data-theme="dark"] .btn-outline,
+html[data-theme="dark"] .btn-soft,
+html[data-theme="dark"] .chip,
+html[data-theme="dark"] .input,
+html[data-theme="dark"] .select,
+html[data-theme="dark"] .textarea {
+  background: var(--gray-50);
+}
+html[data-theme="dark"] .internal-hero {
+  background: linear-gradient(90deg, var(--green-100), var(--surface));
+}
+html[data-theme="dark"] .tab.active { color: var(--green-300); }
+html[data-theme="dark"] .wa-item-top b,
+html[data-theme="dark"] .wa-chat-head b,
+html[data-theme="dark"] .appt-info b,
+html[data-theme="dark"] .internal-hero b,
+html[data-theme="dark"] .table td,
+html[data-theme="dark"] .table th { color: var(--text); }

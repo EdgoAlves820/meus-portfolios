@@ -1,0 +1,39 @@
+# Dependências e artefatos locais
+node_modules/
+dist/
+coverage/
+*.log
+
+# Segredos e configuração local — nunca enviar ao GitHub
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Pacotes gerados dentro do repositório
+*.zip
+
+# Banco local SQLite / artefatos de teste
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+server/prisma/dev.db
+server/prisma/test.db
+
+# Uploads e capturas locais
+uploads/
+shots/

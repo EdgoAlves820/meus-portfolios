@@ -1,12 +1,21 @@
 /* =====================================================================
    MeAtende AI — sophia.js
-   Motor de respostas da Sophia (simulação de IA contextual) +
-   Agente Interno (gerente que lê os dados reais do estado).
+   Motor de respostas da Sophia (simulação de IA contextual) +\n   Agente Interno (gerente que lê os dados reais do estado).
+   Base de conhecimento: versão 2.0 (01/12/2026) — Clínica Exemplo Teste.
    ===================================================================== */
 import { t, getLang, L } from './i18n.js';
 import { loc } from './content.js';
-import { state, HOURS, SPECIALTIES, addAppointment, moveLead, addLead, addNotification, addActivity, addIssue, addMessage, getChat, setChatMode, todayAppointments, funnelTotal, SLA_SECONDS } from './store.js';
+import { state, HOURS, SPECIALTIES, DOCTORS, addAppointment, moveLead, addLead, addNotification, addActivity, addIssue, addMessage, getChat, setChatMode, todayAppointments, funnelTotal, SLA_SECONDS } from './store.js';
 import { money, dateKey, addDays, fmtDate, fmtDateNum, uid } from './utils.js';
+
+/* ---------- Saudações humanizadas (tempo do dia) ---------- */
+export function greetingKind(text) {
+  const s = (text || '').toLowerCase();
+  if (/\b(bom dia|good morning|buenos d[íi]as|bonjour|salut)\b/.test(s)) return 'goodMorning';
+  if (/\b(boa tarde|good afternoon|buenas tardes|bon après|après-midi)\b/.test(s)) return 'goodAfternoon';
+  if (/\b(boa noite|good night|buenas noches|bonne nuit|bonsoir|bon soir)\b/.test(s)) return 'goodEvening';
+  return null;
+}
 
 /* Traduz uma resposta do catálogo R no idioma ativo (retraduz ao trocar idioma) */
 export function sophiaText(key, params) {
@@ -21,118 +30,207 @@ export function sophiaMessageText(m) {
   return loc(m.text);
 }
 
-/* ---------- Respostas por idioma ---------- */
+/* ---------- Respostas por idioma (base de conhecimento v2.0) ---------- */
 const R = {
   greeting: {
-    pt: 'Olá! Que bom ter você por aqui. 👋 Sou a Sophia, atendente da Clínica Vida Plena. Posso tirar dúvidas, informar valores e agendar sua consulta em mais de 15 especialidades. Como posso ajudar?',
-    en: 'Hello! Great to have you here. 👋 I\'m Sophia, from Vida Plena Clinic. I can answer questions, share prices and book your appointment across 15+ specialties. How can I help?',
-    es: '¡Hola! Qué bueno tenerte por aquí. 👋 Soy Sophia, de la Clínica Vida Plena. Puedo resolver dudas, informar precios y agendar tu cita en más de 15 especialidades. ¿Cómo te ayudo?',
-    fr: 'Bonjour ! Ravie de vous accueillir. 👋 Je suis Sophia, de la Clinique Vida Plena. Je peux répondre à vos questions, donner les tarifs et réserver votre consultation dans plus de 15 spécialités. Comment puis-je aider ?'
+    pt: 'Olá! Seja bem-vindo(a) à Clínica Exemplo Teste! 😊\nSou a Sophia, assistente virtual da nossa equipe. Como posso ajudar você hoje?',
+    en: 'Hello! Welcome to Clínica Exemplo Teste! 😊\nI\'m Sophia, the virtual assistant of our team. How can I help you today?',
+    es: '¡Hola! ¡Bienvenido(a) a la Clínica Exemplo Teste! 😊\nSoy Sophia, la asistente virtual de nuestro equipo. ¿Cómo puedo ayudarte hoy?',
+    fr: 'Bonjour ! Bienvenue à la Clinique Exemplo Teste ! 😊\nJe suis Sophia, l\'assistante virtuelle de notre équipe. Comment puis-je vous aider aujourd\'hui ?'
   },
-  specialties: {
-    pt: 'Temos 16 especialidades: odontologia, oftalmologia, dermatologia, clínica geral, cardiologia, ginecologia, pediatria, ortopedia, otorrino, endocrinologia, gastro, urologia, psicologia, psiquiatria, nutrição e fisioterapia. Qual delas você precisa? 😊',
-    en: 'We have 16 specialties: dentistry, ophthalmology, dermatology, general practice, cardiology, gynecology, pediatrics, orthopedics, ENT, endocrinology, gastro, urology, psychology, psychiatry, nutrition and physiotherapy. Which one do you need? 😊',
-    es: 'Tenemos 16 especialidades: odontología, oftalmología, dermatología, clínica general, cardiología, ginecología, pediatría, ortopedia, otorrino, endocrinología, gastro, urología, psicología, psiquiatría, nutrición y fisioterapia. ¿Cuál necesitas? 😊',
-    fr: 'Nous avons 16 spécialités : dentisterie, ophtalmologie, dermatologie, médecine générale, cardiologie, gynécologie, pédiatrie, orthopédie, ORL, endocrinologie, gastro, urologie, psychologie, psychiatrie, nutrition et kinésithérapie. Laquelle vous faut-il ? 😊'
+  goodMorning: {
+    pt: 'Bom dia! 😊 Sou a Sophia, da Clínica Exemplo Teste. Posso te ajudar com informações, valores ou agendamento. Como começamos?',
+    en: 'Good morning! 😊 I\'m Sophia, from Clínica Exemplo Teste. I can help with information, prices or booking. Where shall we start?',
+    es: '¡Buenos días! 😊 Soy Sophia, de la Clínica Exemplo Teste. Puedo ayudarte con información, precios o agendamiento. ¿Por dónde empezamos?',
+    fr: 'Bonjour ! 😊 Je suis Sophia, de la Clinique Exemplo Teste. Je peux vous aider sur les informations, les tarifs ou la réservation. On commence par où ?'
   },
-  health: {
-    pt: 'Entendo sua preocupação! 💚 Como assistente virtual, não posso dar diagnósticos nem indicar medicamentos — isso é papel do profissional de saúde. O que posso fazer agora é agendar sua avaliação. Tenho horários hoje e amanhã. Quer que eu veja?',
-    en: 'I understand your concern! 💚 As a virtual assistant I can\'t diagnose or recommend medication — that\'s for a health professional. What I can do right now is book your evaluation. I have slots today and tomorrow. Shall I check?',
-    es: '¡Entiendo tu preocupación! 💚 Como asistente virtual no puedo diagnosticar ni indicar medicamentos — eso es del profesional de salud. Lo que sí puedo es agendar tu evaluación. Tengo horarios hoy y mañana. ¿Los reviso?',
-    fr: 'Je comprends votre inquiétude ! 💚 En tant qu’assistante virtuelle, je ne peux ni diagnostiquer ni conseiller de médicaments — c’est le rôle du professionnel de santé. Je peux réserver votre évaluation dès maintenant. J’ai des créneaux aujourd’hui et demain. Je vérifie ?'
+  goodAfternoon: {
+    pt: 'Boa tarde! 😊 Sou a Sophia, da Clínica Exemplo Teste. Posso te ajudar com informações, valores ou agendamento. Em que posso ajudar?',
+    en: 'Good afternoon! 😊 I\'m Sophia, from Clínica Exemplo Teste. I can help with information, prices or booking. How can I help?',
+    es: '¡Buenas tardes! 😊 Soy Sophia, de la Clínica Exemplo Teste. Puedo ayudarte con información, precios o agendamiento. ¿En qué te ayudo?',
+    fr: 'Bon après-midi ! 😊 Je suis Sophia, de la Clinique Exemplo Teste. Je peux vous aider sur les informations, les tarifs ou la réservation. Comment puis-je aider ?'
   },
-  price: {
-    pt: 'Nossos valores: Clínica Geral R$ 150 · Odontologia R$ 180 · Nutrição R$ 220 · Dermatologia R$ 350 · Cardiologia R$ 600 — todos com retorno em 30 dias incluso. 💚 Qual especialidade te interessa? Já posso garantir um horário.',
-    en: 'Our prices: General Practice R$ 150 · Dentistry R$ 180 · Nutrition R$ 220 · Dermatology R$ 350 · Cardiology R$ 600 — all with a 30-day follow-up included. 💚 Which specialty interests you? I can secure a slot right away.',
-    es: 'Nuestros precios: Clínica General R$ 150 · Odontología R$ 180 · Nutrición R$ 220 · Dermatología R$ 350 · Cardiología R$ 600 — todos con revisión en 30 días incluida. 💚 ¿Qué especialidad te interesa? Puedo asegurar un horario ya.',
-    fr: 'Nos tarifs : Médecine générale 150 R$ · Dentisterie 180 R$ · Nutrition 220 R$ · Dermatologie 350 R$ · Cardiologie 600 R$ — suivi à 30 jours inclus. 💚 Quelle spécialité vous intéresse ? Je peux garantir un créneau.'
+  goodEvening: {
+    pt: 'Boa noite! 😊 Ainda estou aqui na Clínica Exemplo Teste. Posso te ajudar com informações ou deixar uma solicitação registrada para amanhã. Como posso ajudar?',
+    en: 'Good evening! 😊 I\'m still here at Clínica Exemplo Teste. I can help with information or leave a request registered for tomorrow. How can I help?',
+    es: '¡Buenas noches! 😊 Todavía estoy aquí en la Clínica Exemplo Teste. Puedo ayudarte con información o dejar una solicitud registrada para mañana. ¿En qué te ayudo?',
+    fr: 'Bonsoir ! 😊 Je suis encore là à la Clinique Exemplo Teste. Je peux vous aider ou laisser une demande enregistrée pour demain. Comment puis-je aider ?'
+  },
+  isAI: {
+    pt: 'Sim! Sou a Sophia, uma assistente virtual de inteligência artificial da clínica. Estou aqui para ajudar com informações, agendamentos e dúvidas administrativas.',
+    en: 'Yes! I\'m Sophia, an artificial intelligence virtual assistant of the clinic. I\'m here to help with information, bookings and administrative questions.',
+    es: '¡Sí! Soy Sophia, una asistente virtual de inteligencia artificial de la clínica. Estoy aquí para ayudarte con información, agendamientos y dudas administrativas.',
+    fr: 'Oui ! Je suis Sophia, une assistante virtuelle d\'intelligence artificielle de la clinique. Je suis là pour vous aider sur les informations, les réservations et les questions administratives.'
   },
   hours: {
-    pt: 'Funcionamos assim: segunda a sexta das 07h00 às 16h30, sábado das 08h00 às 13h00 e domingo fechado. Eu respondo 24h por aqui! ⏰ Quer agendar dentro desses horários?',
-    en: 'Our hours: Monday–Friday 7:00–16:30, Saturday 8:00–13:00, closed Sunday. I\'m here 24/7 though! ⏰ Want to book within these hours?',
-    es: 'Nuestro horario: lunes a viernes de 07:00 a 16:30, sábado de 08:00 a 13:00 y domingo cerrado. ¡Yo respondo 24h! ⏰ ¿Agendamos dentro de esos horarios?',
-    fr: 'Nos horaires : lundi–vendredi 7h00–16h30, samedi 8h00–13h00, fermé le dimanche. Moi, je réponds 24h/24 ! ⏰ On réserve sur ces horaires ?'
+    pt: 'Atendemos de segunda a sexta das 07h às 16h30 e aos sábados das 08h às 13h. Domingos e feriados ficamos fechados. ⏰ Quer agendar dentro desses horários?',
+    en: 'We\'re open Monday to Friday 7:00–16:30 and Saturdays 8:00–13:00. Sundays and holidays are closed. ⏰ Want to book within these hours?',
+    es: 'Atendemos de lunes a viernes de 07:00 a 16:30 y los sábados de 08:00 a 13:00. Domingos y festivos cerrados. ⏰ ¿Agendamos dentro de esos horarios?',
+    fr: 'Nous sommes ouverts du lundi au vendredi 7h00–16h30 et le samedi 8h00–13h00. Dimanches et jours fériés fermés. ⏰ On réserve sur ces horaires ?'
   },
   location: {
-    pt: 'Estamos na Av. Beira Mar, 1500 — Bloco B, Sala 402, Aracaju/SE. 📍 Temos estacionamento gratuito e acesso adaptado. Quer combinar sua visita?',
-    en: 'We\'re at Av. Beira Mar, 1500 — Block B, Room 402, Aracaju/SE. 📍 Free parking and wheelchair access. Shall we schedule your visit?',
-    es: 'Estamos en Av. Beira Mar, 1500 — Bloque B, Sala 402, Aracaju/SE. 📍 Estacionamiento gratuito y acceso adaptado. ¿Coordinamos tu visita?',
-    fr: 'Nous sommes au 1500 Av. Beira Mar — Bloc B, Salle 402, Aracaju/SE. 📍 Parking gratuit et accès PMR. On planifie votre visite ?'
+    pt: 'Estamos na Rua Exemplo de Teste, 123, Bairro Fictício, Cidade Teste/TS, em frente à Praça do Teste. 📍 Temos estacionamento rotativo na rua. Quer combinar sua visita?',
+    en: 'We\'re at Rua Exemplo de Teste, 123, Bairro Fictício, Cidade Teste/TS, in front of Praça do Teste. 📍 Street parking available. Shall we schedule your visit?',
+    es: 'Estamos en la Rua Exemplo de Teste, 123, Bairro Fictício, Cidade Teste/TS, frente a la Praça do Teste. 📍 Estacionamiento rotativo en la calle. ¿Coordinamos tu visita?',
+    fr: 'Nous sommes au 123 Rua Exemplo de Teste, Bairro Fictício, Cidade Teste/TS, en face de la Praça do Teste. 📍 Parking rotatif dans la rue. On planifie votre visite ?'
   },
-  insurance: {
-    pt: 'Aceitamos Unimed, Bradesco Saúde, Amil e SulAmérica para consultas. Para pacotes e condições especiais, um atendente humano consegue a melhor negociação — posso transferir você com todo o contexto. Pode ser?',
-    en: 'We accept Unimed, Bradesco Saúde, Amil and SulAmérica for consultations. For packages and special conditions, a human agent can negotiate the best deal — I can transfer you with full context. OK?',
-    es: 'Aceptamos Unimed, Bradesco Saúde, Amil y SulAmérica para consultas. Para paquetes y condiciones especiales, un agente humano negocia mejor — puedo transferirte con todo el contexto. ¿Te parece?',
-    fr: 'Nous acceptons Unimed, Bradesco Saúde, Amil et SulAmérica pour les consultations. Forfaits et conditions spéciales : un agent humain négocie au mieux — je peux vous transférer avec le contexte. D’accord ?'
+  services: {
+    pt: 'Oferecemos: consulta inicial (30 min), retorno (20 min), avaliação (45 min) e procedimento (60 min). Qual deles você deseja? 😊',
+    en: 'We offer: initial consultation (30 min), follow-up (20 min), evaluation (45 min) and procedure (60 min). Which one do you need? 😊',
+    es: 'Ofrecemos: consulta inicial (30 min), retorno (20 min), evaluación (45 min) y procedimiento (60 min). ¿Cuál necesitas? 😊',
+    fr: 'Nous proposons : consultation initiale (30 min), suivi (20 min), évaluation (45 min) et acte (60 min). Laquelle vous faut-il ? 😊'
+  },
+  values: {
+    pt: 'Nossos valores: consulta inicial R$ 150 · retorno R$ 100 · avaliação R$ 200 · procedimento R$ 350. Qual serviço te interessa? 😊',
+    en: 'Our prices: initial consultation R$ 150 · follow-up R$ 100 · evaluation R$ 200 · procedure R$ 350. Which service interests you? 😊',
+    es: 'Nuestros precios: consulta inicial R$ 150 · retorno R$ 100 · evaluación R$ 200 · procedimiento R$ 350. ¿Qué servicio te interesa? 😊',
+    fr: 'Nos tarifs : consultation initiale 150 R$ · suivi 100 R$ · évaluation 200 R$ · acte 350 R$. Quel service vous intéresse ? 😊'
   },
   payment: {
-    pt: 'Você pode pagar no Pix, cartão ou link de pagamento — direto aqui no WhatsApp! 💳 Assim que confirmar o horário, gero o link com o valor. Quer seguir?',
-    en: 'You can pay via Pix, card or payment link — right here on WhatsApp! 💳 Once the slot is confirmed I\'ll generate the link. Shall we proceed?',
-    es: 'Puedes pagar por Pix, tarjeta o enlace de pago — ¡aquí mismo en WhatsApp! 💳 Al confirmar el horario genero el enlace. ¿Seguimos?',
-    fr: 'Vous pouvez payer par Pix, carte ou lien de paiement — ici même sur WhatsApp ! 💳 Dès le créneau confirmé, je génère le lien. On continue ?'
+    pt: 'Aceitamos Pix (com 5% de desconto), cartão de débito, cartão de crédito em até 3 vezes sem juros e dinheiro. 💳 A nota fiscal é emitida no ato do pagamento, com envio por e-mail. Quer seguir?',
+    en: 'We accept Pix (with 5% discount), debit card, credit card in up to 3 interest-free installments and cash. 💳 The invoice is issued at payment, sent by e-mail. Shall we proceed?',
+    es: 'Aceptamos Pix (con 5% de descuento), tarjeta de débito, tarjeta de crédito hasta 3 cuotas sin intereses y dinero. 💳 La nota se emite al pago, por e-mail. ¿Seguimos?',
+    fr: 'Nous acceptons Pix (avec 5% de remise), carte de débit, carte de crédit en 3 fois sans frais et espèces. 💳 La facture est émise au paiement, par e-mail. On continue ?'
   },
-  escalate: {
-    pt: 'Entendi. Esse assunto precisa de atenção personalizada, então vou transferir você agora para nossa equipe humana com todo o histórico da conversa. Em instantes alguém assume — o prazo máximo é de 15 minutos. 🙏',
-    en: 'Understood. This needs personalized attention, so I\'m transferring you to our human team with the full chat history. Someone will take over shortly — within 15 minutes at most. 🙏',
-    es: 'Entendido. Este asunto necesita atención personalizada, así que te transfiero ahora a nuestro equipo humano con todo el historial. Alguien asumirá en breve — máximo 15 minutos. 🙏',
-    fr: 'Compris. Ce sujet demande une attention personnalisée : je vous transfère à notre équipe humaine avec tout l’historique. Quelqu’un prendra le relais sous 15 minutes maximum. 🙏'
+  insurance: {
+    pt: 'Atualmente não trabalhamos com convênios. Nossos atendimentos são particulares. 😊',
+    en: 'We currently do not work with health insurance plans. Our appointments are private. 😊',
+    es: 'Actualmente no trabajamos con convénios. Nuestras citas son particulares. 😊',
+    fr: 'Nous ne travaillons pas avec les mutuelles actuellement. Nos rendez-vous sont privés. 😊'
   },
-  bookingAsk: {
-    pt: 'Perfeito, vamos agendar! 🗓️ Me diga: qual especialidade e qual dia/turno você prefere? Atendemos seg–sex 07h–16h30 e sáb 08h–13h.',
-    en: 'Perfect, let\'s book! 🗓️ Tell me: which specialty and which day/shift do you prefer? We\'re open Mon–Fri 7:00–16:30 and Sat 8:00–13:00.',
-    es: '¡Perfecto, agendemos! 🗓️ Dime: ¿qué especialidad y qué día/turno prefieres? Atendemos lun–vie 07–16:30 y sáb 08–13.',
-    fr: 'Parfait, réservons ! 🗓️ Dites-moi : quelle spécialité et quel jour/créneau préférez-vous ? Ouvert lun–ven 7h–16h30 et sam 8h–13h.'
-  },
-  slots: {
-    pt: 'Encontrei estes horários livres: {slots}. A consulta fica em {price} com retorno incluso. É só me dizer qual prefere! ✅',
-    en: 'I found these free slots: {slots}. The appointment is {price} with follow-up included. Just tell me which one you prefer! ✅',
-    es: 'Encontré estos horarios libres: {slots}. La cita queda en {price} con revisión incluida. ¡Dime cuál prefieres! ✅',
-    fr: 'J’ai trouvé ces créneaux libres : {slots}. La consultation est à {price}, suivi inclus. Dites-moi lequel vous préférez ! ✅'
-  },
-  booked: {
-    pt: 'Agendado com sucesso! ✅\n\n📋 {type}\n👨‍⚕️ {doctor}\n📅 {date} às {time}\n💰 {price}\n\nEnviarei um lembrete 1h antes. Chegue 10 min antes, combinado? Qualquer coisa, é só me chamar por aqui! 💚',
-    en: 'Successfully booked! ✅\n\n📋 {type}\n👨‍️ {doctor}\n📅 {date} at {time}\n💰 {price}\n\nI\'ll send a reminder 1h before. Please arrive 10 min early, deal? Anything else, just message me here! 💚',
-    es: '¡Agendado con éxito! ✅\n\n📋 {type}\n👨‍⚕️ {doctor}\n📅 {date} a las {time}\n💰 {price}\n\nEnviaré un recordatorio 1h antes. Llega 10 min antes, ¿vale? ¡Cualquier cosa, escríbeme por aquí! 💚',
-    fr: 'Réservé avec succès ! ✅\n\n📋 {type}\n👨‍⚕️ {doctor}\n📅 {date} à {time}\n💰 {price}\n\nJ’enverrai un rappel 1h avant. Arrivez 10 min en avance, d’accord ? Besoin d’autre chose, écrivez-moi ici ! 💚'
-  },
-  fallback: {
-    pt: 'Entendi! Para eu te ajudar da melhor forma: você quer agendar uma consulta, saber valores ou tirar uma dúvida sobre a clínica? Posso resolver os três por aqui mesmo. 😊',
-    en: 'Got it! To help you best: do you want to book an appointment, know prices, or ask about the clinic? I can handle all three right here. 😊',
-    es: '¡Entendido! Para ayudarte mejor: ¿quieres agendar una cita, saber precios o resolver una duda de la clínica? Puedo con las tres por aquí. 😊',
-    fr: 'Compris ! Pour mieux vous aider : souhaitez-vous réserver, connaître les tarifs ou poser une question sur la clinique ? Je gère les trois ici même. 😊'
-  },
-  thanks: {
-    pt: 'Eu que agradeço! 💚 Conte comigo sempre que precisar. A equipe da Clínica Vida Plena deseja um ótimo dia!',
-    en: 'Thank YOU! 💚 Count on me anytime. The Vida Plena team wishes you a great day!',
-    es: '¡Gracias a ti! 💚 Cuenta conmigo siempre. ¡El equipo de Vida Plena te desea un gran día!',
-    fr: 'C’est moi qui vous remercie ! 💚 Comptez sur moi à tout moment. L’équipe Vida Plena vous souhaite une excellente journée !'
+  safety: {
+    pt: 'Entendo sua preocupação! 😊\nPor aqui, não consigo avaliar sintomas ou orientar tratamentos. O ideal é que um profissional faça uma avaliação adequada.\nSe desejar, posso ajudar você a agendar uma consulta.',
+    en: 'I understand your concern! 😊\nHere, I can\'t assess symptoms or guide treatments. The best is for a professional to do a proper evaluation.\nIf you\'d like, I can help you book a consultation.',
+    es: '¡Entiendo tu preocupación! 😊\nPor aquí no puedo evaluar síntomas ni orientar tratamientos. Lo ideal es que un profesional haga una evaluación adecuada.\nSi quieres, puedo ayudarte a agendar una cita.',
+    fr: 'Je comprends votre inquiétude ! 😊\nIci, je ne peux pas évaluer les symptômes ni guider les traitements. Le mieux est qu\'un professionnel fasse une évaluation adaptée.\nSi vous le souhaitez, je peux vous aider à réserver une consultation.'
   },
   emergency: {
-    pt: '🚨 Isso pode ser uma emergência. Não espere por uma consulta: ligue agora 192 (SAMU) ou vá ao pronto-socorro mais próximo. Se puder, peça a alguém para acompanhar você. Estou avisando nossa equipe humana para dar suporte. Sua segurança vem primeiro. 💚',
-    en: '🚨 This could be an emergency. Don\'t wait for an appointment: call 192 (SAMU) now or go to the nearest emergency room. If you can, have someone stay with you. I\'m alerting our human team to support you. Your safety comes first. 💚',
-    es: '🚨 Esto puede ser una emergencia. No esperes una cita: llama ahora al 192 (SAMU) o ve a urgencias más cercano. Si puedes, pide a alguien que te acompañe. Estoy avisando a nuestro equipo humano. Tu seguridad es lo primero. 💚',
-    fr: '🚨 Cela peut être une urgence. N’attendez pas un rendez-vous : appelez le 192 (SAMU) ou allez aux urgences les plus proches. Si possible, faites-vous accompagner. Je préviens notre équipe humaine. Votre sécurité avant tout. 💚'
+    pt: '🚨 Pelo que você descreveu, isso pode ser uma emergência.\nProcure imediatamente um pronto-socorro ou ligue para o SAMU pelo 192. Se houver risco imediato, ligue 192 agora — não espere uma resposta pelo WhatsApp. 💚',
+    en: '🚨 From what you described, this could be an emergency.\nGo to an emergency room immediately or call SAMU at 192. If there is immediate risk, call 192 now — do not wait for a WhatsApp reply. 💚',
+    es: '🚨 Por lo que describes, esto puede ser una emergencia.\nBusca urgentemente un servicio de urgencias o llama al SAMU al 192. Si hay riesgo inmediato, llama al 192 ahora — no esperes respuesta por WhatsApp. 💚',
+    fr: '🚨 D\'après votre description, cela peut être une urgence.\nRendez-vous immédiatement aux urgences ou appelez le SAMU au 192. En cas de risque immédiat, appelez le 192 maintenant — n\'attendez pas une réponse sur WhatsApp. 💚'
+  },
+  bookingAsk: {
+    pt: 'Claro! Você gostaria de agendar uma consulta inicial, um retorno, uma avaliação ou um procedimento?',
+    en: 'Sure! Would you like to book an initial consultation, a follow-up, an evaluation or a procedure?',
+    es: '¡Claro! ¿Quieres agendar una consulta inicial, un retorno, una evaluación o un procedimiento?',
+    fr: 'Bien sûr ! Souhaitez-vous réserver une consultation initiale, un suivi, une évaluation ou un acte ?'
+  },
+  slots: {
+    pt: 'Encontrei estes horários livres: {slots}. O atendimento fica em {price}. É só me dizer qual prefere! ✅',
+    en: 'I found these free slots: {slots}. The appointment is {price}. Just tell me which one you prefer! ✅',
+    es: 'Encontré estos horarios libres: {slots}. La cita queda en {price}. ¡Dime cuál prefieres! ✅',
+    fr: 'J\'ai trouvé ces créneaux libres : {slots}. La consultation est à {price}. Dites-moi lequel vous préférez ! ✅'
+  },
+  booked: {
+    pt: 'Seu agendamento foi confirmado! 😊\n\n📅 Data: {date}\n⏰ Horário: {time}\n🩺 Atendimento: {type}\n👩‍⚕️ Profissional: {doctor}\n📍 Endereço: Rua Exemplo de Teste, 123, Bairro Fictício, Cidade Teste/TS\n\nPedimos que chegue com 10 minutos de antecedência.',
+    en: 'Your appointment is confirmed! 😊\n\n📅 Date: {date}\n⏰ Time: {time}\n🩺 Service: {type}\n👩‍⚕️ Professional: {doctor}\n📍 Address: Rua Exemplo de Teste, 123, Bairro Fictício, Cidade Teste/TS\n\nPlease arrive 10 minutes early.',
+    es: '¡Tu cita está confirmada! 😊\n\n📅 Fecha: {date}\n⏰ Horario: {time}\n🩺 Servicio: {type}\n👩‍⚕️ Profesional: {doctor}\n📍 Dirección: Rua Exemplo de Teste, 123, Bairro Fictício, Cidade Teste/TS\n\nTe pedimos que llegues 10 minutos antes.',
+    fr: 'Votre rendez-vous est confirmé ! 😊\n\n📅 Date : {date}\n⏰ Heure : {time}\n🩺 Service : {type}\n👩‍⚕️ Professionnel : {doctor}\n📍 Adresse : 123 Rua Exemplo de Teste, Bairro Fictício, Cidade Teste/TS\n\nVeuillez arriver 10 minutes en avance.'
+  },
+  pending: {
+    pt: 'Recebi sua solicitação de agendamento! 😊\nVou encaminhar para confirmação da disponibilidade com nossa equipe. Assim que houver confirmação, você recebe o retorno.',
+    en: 'I received your booking request! 😊\nI\'ll forward it to our team to confirm availability. As soon as it\'s confirmed, you\'ll get a reply.',
+    es: '¡Recibí tu solicitud de agendamiento! 😊\nLa enviaré a nuestro equipo para confirmar la disponibilidad. En cuanto se confirme, recibirás la respuesta.',
+    fr: 'J\'ai reçu votre demande de réservation ! 😊\nJe l\'envoie à notre équipe pour confirmer la disponibilité. Dès la confirmation, vous recevrez une réponse.'
+  },
+  outOfHours: {
+    pt: 'No momento, estamos fora do horário de atendimento.\nSua mensagem foi recebida e será encaminhada à nossa equipe no próximo expediente. 😊',
+    en: 'We\'re currently outside business hours.\nYour message was received and will be forwarded to our team at the next opening. 😊',
+    es: 'En este momento estamos fuera del horario de atención.\nTu mensaje fue recibido y será enviado a nuestro equipo en el próximo horario. 😊',
+    fr: 'Nous sommes actuellement hors horaires d\'ouverture.\nVotre message a été reçu et sera transmis à notre équipe lors de la prochaine ouverture. 😊'
+  },
+  dontKnow: {
+    pt: 'Para não passar uma informação incorreta, prefiro confirmar esse detalhe com nossa equipe. Vou encaminhar sua dúvida para o atendimento humano. 😊',
+    en: 'To avoid giving incorrect information, I prefer to confirm this detail with our team. I\'ll forward your question to the human support. 😊',
+    es: 'Para no dar una información incorrecta, prefiero confirmar este detalle con nuestro equipo. Enviaré tu duda al atención humana. 😊',
+    fr: 'Pour ne pas donner une information incorrecte, je préfère confirmer ce détail avec notre équipe. Je transmets votre question au support humain. 😊'
+  },
+  closing: {
+    pt: 'Foi um prazer ajudar você! 😊\nAgradecemos o contato com a Clínica Exemplo Teste. Estamos à disposição!',
+    en: 'It was a pleasure helping you! 😊\nThank you for contacting Clínica Exemplo Teste. We\'re here for you!',
+    es: '¡Fue un placer ayudarte! 😊\nGracias por contactar a la Clínica Exemplo Teste. ¡Estamos a tu disposición!',
+    fr: 'C\'était un plaisir de vous aider ! 😊\nMerci d\'avoir contacté la Clinique Exemplo Teste. Nous sommes à votre écoute !'
+  },
+  transferInHours: {
+    pt: 'Vou encaminhar seu atendimento para nossa equipe. 😊\nO prazo previsto de retorno é de até 15 minutos durante o horário de funcionamento.',
+    en: 'I\'ll forward your support to our team. 😊\nThe expected reply time is up to 15 minutes during business hours.',
+    es: 'Enviaré tu atención a nuestro equipo. 😊\nEl plazo previsto de respuesta es de hasta 15 minutos durante el horario de atención.',
+    fr: 'Je transmets votre demande à notre équipe. 😊\nLe délai de réponse prévu est de 15 minutes maximum pendant les heures d\'ouverture.'
+  },
+  transferOffHours: {
+    pt: 'Vou deixar sua solicitação registrada para nossa equipe.\nNosso atendimento humano retorna no próximo horário de funcionamento. 😊',
+    en: 'I\'ll leave your request registered for our team.\nOur human support returns at the next business hours. 😊',
+    es: 'Dejaré tu solicitud registrada para nuestro equipo.\nNuestro atención humana regresa en el próximo horario de atención. 😊',
+    fr: 'Je laisse votre demande enregistrée pour notre équipe.\nNotre support humain reprend lors de la prochaine ouverture. 😊'
+  },
+  reschedule: {
+    pt: 'Sim! Você pode solicitar a remarcação pelo WhatsApp com pelo menos 4 horas de antecedência, sujeita à disponibilidade de horários. 😊\nMe diga a nova data e horário que você prefere.',
+    en: 'Yes! You can request a reschedule via WhatsApp with at least 4 hours in advance, subject to slot availability. 😊\nTell me the new date and time you prefer.',
+    es: '¡Sí! Puedes solicitar la remarcación por WhatsApp con al menos 4 horas de anticipación, sujeto a disponibilidad. 😊\nDime la nueva fecha y horario que prefieres.',
+    fr: 'Oui ! Vous pouvez demander une réorganisation par WhatsApp avec au moins 4 heures d\'anticipation, sous réserve de disponibilité. 😊\nDites-moi la nouvelle date et l\'heure que vous préférez.'
+  },
+  cancel: {
+    pt: 'Claro, posso ajudar com o cancelamento. 😊\nMe informe seu nome completo e a data do atendimento para localizar o agendamento.',
+    en: 'Of course, I can help with the cancellation. 😊\nTell me your full name and the appointment date so I can locate the booking.',
+    es: 'Claro, puedo ayudarte con el cancelamiento. 😊\nDime tu nombre completo y la fecha de la cita para localizarla.',
+    fr: 'Bien sûr, je peux vous aider pour le cancellation. 😊\nIndiquez-moi votre nom complet et la date du rendez-vous pour le localiser.'
+  },
+  faqParking: {
+    pt: 'Temos estacionamento rotativo na rua. 🚗',
+    en: 'We have street parking (rotative). 🚗',
+    es: 'Tenemos estacionamiento rotativo en la calle. 🚗',
+    fr: 'Nous avons un parking rotatif dans la rue. 🚗'
+  },
+  faqNote: {
+    pt: 'Sim! A emissão da nota fiscal é realizada no ato do pagamento, com envio por e-mail. 📄',
+    en: 'Yes! The invoice is issued at the time of payment, sent by e-mail. 📄',
+    es: '¡Sí! La emisión de la nota se realiza al momento del pago, por e-mail. 📄',
+    fr: 'Oui ! La facture est émise au moment du paiement, envoyée par e-mail. 📄'
+  },
+  faqAccompaniant: {
+    pt: 'Sim. O acompanhante poderá aguardar na sala de espera. 👥',
+    en: 'Yes. The companion can wait in the waiting room. 👥',
+    es: 'Sí. El acompañante podrá esperar en la sala de espera. 👥',
+    fr: 'Oui. L\'accompagnant peut attendre dans la salle d\'attente. 👥'
+  },
+  escalate: {
+    pt: 'Entendi. Vou transferir você agora para nossa equipe humana com todo o histórico da conversa. Em instantes alguém assume — o prazo máximo é de 15 minutos durante o expediente. 🙏',
+    en: 'Understood. I\'m transferring you now to our human team with the full chat history. Someone will take over shortly — within 15 minutes during business hours. 🙏',
+    es: 'Entendido. Te transfiero ahora a nuestro equipo humano con todo el historial. Alguien asumirá en breve — máximo 15 minutos durante el horario. 🙏',
+    fr: 'Compris. Je vous transfère à notre équipe humaine avec tout l\'historique. Quelqu\'un prend le relais sous 15 minutes maximum pendant les horaires d\'ouverture. 🙏'
+  },
+  thanks: {
+    pt: 'Eu que agradeço! 😊 Agradecemos o contato com a Clínica Exemplo Teste. Conte comigo sempre que precisar!',
+    en: 'Thank YOU! 😊 Thank you for contacting Clínica Exemplo Teste. Count on me anytime!',
+    es: '¡Gracias a ti! 😊 Gracias por contactar a la Clínica Exemplo Teste. ¡Cuenta conmigo siempre!',
+    fr: 'C\'est moi qui vous remercie ! 😊 Merci d\'avoir contacté la Clinique Exemplo Teste. Comptez sur moi à tout moment !'
+  },
+  fallback: {
+    pt: 'Entendi! Para eu te ajudar da melhor forma: você quer agendar, saber valores ou tirar uma dúvida sobre a clínica? Posso resolver por aqui mesmo. 😊',
+    en: 'Got it! To help you best: do you want to book, know prices or ask about the clinic? I can handle it right here. 😊',
+    es: '¡Entendido! Para ayudarte mejor: ¿quieres agendar, saber precios o resolver una duda? Puedo con ello por aquí. 😊',
+    fr: 'Compris ! Pour mieux vous aider : souhaitez-vous réserver, connaître les tarifs ou poser une question ? Je gère ici même. 😊'
   }
 };
 
-function tr(key, params) {
-  let s = R[key]?.[getLang()] || R[key]?.pt || key;
-  if (params) for (const k in params) s = s.replaceAll('{' + k + '}', params[k]);
-  return s;
-}
-
-/* ---------- Detecção de intenção multilíngue ---------- */
+/* ---------- Detecção de intenção (base v2.0) ---------- */
 const INTENT_RULES = [
   { intent: 'emergency', re: /emerg[eê]nc|dor no peito|desmai|sangram|infarto|avc|derrame|n[ãa]o consigo respirar|falta de ar|suic[ií]d|emergency|heart attack|stroke|can'?t breathe|chest pain|emergencia|infarto|no puedo respirar|urgence|crise cardiaque|je ne peux pas respirer/i },
+  { intent: 'isAI', re: /voc[êe] (é|eh) (um|uma) (ia|inteligência artificial|bot|rob[oô])|você é humano|you (are|an?) (ai|bot|robot)|eres (un|una) (ia|bot|robot)|êtes-vous (un|une) (ia|bot|robot)|sou (ia|bot)/i },
   { intent: 'escalate', re: /urgent|dor (muito |muito )?forte|reclama|estorno|cobran|duplicad|humano|atendente|pessoa real|complaint|refund|overcharg|human|agent|queja|reembolso|plainte|remboursement|humain/i },
-  { intent: 'book', re: /agendar|marcar|marca(r|ção)|consulta|hor[áa]rio|vaga|reservar|book|appoint|schedul|slot|cita|reserv|rendez|cr[eé]neau/i },
-  { intent: 'price', re: /pre[çc]o|valor|quanto custa|quanto [ée]|custo|price|cost|how much|precio|cu[áa]nto|tarif|prix|combien/i },
+  { intent: 'reschedule', re: /remarcar|remarca|mudar (de |o )?(hor|data|dia)|alterar (o )?(hor|data|dia)|reschedule|change (the )?(time|date|appointment)|reagend|cambiar (de |la )?(hora|fecha)/i },
+  { intent: 'cancel', re: /cancelar|cancelamento|cancelo|desmarcar|cancel|cancellation|anular|anular/i },
   { intent: 'insurance', re: /conv[êe]nio|plano de sa[úu]de|unimed|amil|bradesco|seguro|insurance|seguro m[ée]dico|assurance|mutuelle/i },
   { intent: 'payment', re: /pagar|pagamento|pix|cart[ãa]o|link de pag|pay|payment|card|pago|tarjeta|paiement|carte/i },
-  { intent: 'hours', re: /hor[áa]rio de func|que horas|abre|fecha(m|do)|funciona|open|clos(e|ing)|hours|atiende|cierra|ouvre|ferme|horaires/i },
+  { intent: 'price', re: /pre[çc]o|valor|quanto custa|quanto [ée]|custo|price|cost|how much|precio|cu[áa]nto|tarif|prix|combien/i },
+  { intent: 'hours', re: /hor[áa]rio de func|que horas|abre|fecha(m|do)|funciona|atende (aos )?s[áa]b|domingo|open|clos(e|ing)|hours|atiende|cierra|ouvre|ferme|horaires/i },
   { intent: 'location', re: /endereço|onde fica|localiza|address|where|direcci[óo]n|d[óo]nde|adresse|o[ùu] (est|se)/i },
+  { intent: 'faq', re: /estacionamento|nota fiscal|recibo|acompanhante|acompanhar/i },
   { intent: 'health', re: /dor|sintoma|rem[ée]dio|medicament|diagn[óo]st|doente|pain|symptom|medicine|diagnos|sick|dolor|s[íi]ntoma|medicamento|enfermo|douleur|sympt[ôo]me|m[ée]dicament|malade/i },
-  { intent: 'specialties', re: /especialidad|servi[çc]o|quais|que (m[ée]dicos|[áa]reas)|tem atendimento|specialt|service|which|servicio|qu[ée]|sp[ée]cialit|services/i },
+  /* Agendar: só palavras de ação — "consulta"/"horário" soltos não são agendamento */
+  { intent: 'book', re: /agendar|marcar|marca(r|ção)|reservar|vaga|book|appoint|schedul|slot|cita|reserv|rendez|cr[eé]neau|agendamento/i },
+  { intent: 'services', re: /especialidad|servi[çc]o|quais|que (atendimentos|servi[çc]os)|tem atendimento|specialt|service|which|servicio|qu[ée]|sp[ée]cialit|services|procedimento|avaliação|retorno|consulta inicial/i },
   { intent: 'greeting', re: /^(ol[áa]|oi|bom dia|boa tarde|boa noite|hey|hi|hello|good (morning|afternoon|evening)|hola|buenos|buenas|bonjour|bonsoir|salut)\b/i },
   { intent: 'thanks', re: /obrigad|valeu|thanks|thank you|gracias|merci/i }
 ];
@@ -142,20 +240,12 @@ export function detectIntent(text) {
   return 'fallback';
 }
 
+/* ---------- Serviços da base de conhecimento v2.0 ---------- */
 const SPEC_MAP = [
-  { re: /odonto|dent|limpeza|dente/i, type: 't1', name: 'Odontologia', doctor: 'd2', doctorName: 'Dra. Juliana Paes', price: 180 },
-  { re: /derma|pele|acne|mancha/i, type: 't2', name: 'Dermatologia', doctor: 'd1', doctorName: 'Dr. Carlos Eduardo', price: 350 },
-  { re: /cl[íi]nica geral|geral|check.?up/i, type: 't3', name: 'Clínica Geral', doctor: 'd3', doctorName: 'Dra. Renata Vieira', price: 150 },
-  { re: /cardio|cora[çc][ãa]o|press[ãa]o/i, type: 't4', name: 'Cardiologia', doctor: 'd1', doctorName: 'Dr. Carlos Eduardo', price: 600 },
-  { re: /ortop|joelho|coluna|osso/i, type: 't5', name: 'Ortopedia', doctor: 'd4', doctorName: 'Dr. André Matos', price: 450 },
-  { re: /fisio|reabilit/i, type: 't6', name: 'Fisioterapia', doctor: 'd4', doctorName: 'Dr. André Matos', price: 120 },
-  { re: /nutri|dieta|emagrec|alimenta/i, type: 't7', name: 'Nutrição', doctor: 'd5', doctorName: 'Dra. Paula Nunes', price: 220 },
-  { re: /neuro|cabe[çc]a|enxaqueca|mem[óo]ria|tremor/i, type: 't8', name: 'Neurologia', doctor: 'd6', doctorName: 'Dra. Fernanda Lopes', price: 550 },
-  { re: /reuma|artrite|articula|fibromialgia/i, type: 't9', name: 'Reumatologia', doctor: 'd7', doctorName: 'Dr. Ricardo Salles', price: 480 },
-  { re: /pneumo|pulm|asma|bronquite|tosse|respira/i, type: 't10', name: 'Pneumologia', doctor: 'd8', doctorName: 'Dra. Beatriz Andrade', price: 420 },
-  { re: /nefro|rim|renal|c[áa]lculo renal/i, type: 't11', name: 'Nefrologia', doctor: 'd9', doctorName: 'Dr. Marcelo Tavares', price: 460 },
-  { re: /geriatr|idoso|terceira idade/i, type: 't12', name: 'Geriatria', doctor: 'd7', doctorName: 'Dr. Ricardo Salles', price: 380 },
-  { re: /gineco|preventivo|obstetr|gestante|gravidez/i, type: 't13', name: 'Ginecologia', doctor: 'd10', doctorName: 'Dra. Sofia Almeida', price: 320 }
+  { re: /consulta inicial|primeira consulta|novo atendimento|consulta nova/i, type: 't14', name: 'Consulta Inicial', doctor: 'd14', doctorName: 'Dra. Ana Exemplo', price: 150 },
+  { re: /retorno|retomar|seguimento|consulta de retorno|follow-?up/i, type: 't15', name: 'Retorno', doctor: 'd14', doctorName: 'Dra. Ana Exemplo', price: 100 },
+  { re: /avaliação|avaliar|estético|estética|avaliação estética/i, type: 't16', name: 'Avaliação', doctor: 'd15', doctorName: 'Dr. Bruno Teste', price: 200 },
+  { re: /procedimento|proceder|intervenção|acte/i, type: 't17', name: 'Procedimento', doctor: 'd15', doctorName: 'Dr. Bruno Teste', price: 350 }
 ];
 
 export function detectSpecialty(text) {
@@ -195,13 +285,19 @@ export function findChosenSlot(text) {
   if (byLabel) return byLabel;
   const m = text.match(/(\d{1,2}):(\d{2})/) || text.match(/(\d{1,2})h(\d{2})?/i);
   if (m) {
-    const time = `${String(m[1]).padStart(2, '0')}:${m[2] || '00'}`;
+    const time = `${String(m[1]).padStart(2, '0')}:${String(m[2] || '00')}`;
     const found = slots.find(s => s.time === time);
     if (found) return found;
   }
   if (/primeir|first|primer|premier/i.test(text)) return slots[0];
   if (/segund|second|deuxi/i.test(text)) return slots[1];
   return null;
+}
+
+/* ---------- Appointment do paciente no dia (para a saudação lembrar) ---------- */
+function patientAppointmentToday(chat) {
+  if (!chat) return null;
+  return todayAppointments().find(a => a.patient === chat.name) || null;
 }
 
 /* =====================================================================
@@ -214,15 +310,16 @@ export function sophiaRespond(chat, userText, opts = {}) {
 
   /* Memória de contexto: evita repetir informação já dada */
   chat.bookingFlow ||= {};
-  chat.memory ||= { topics: {}, fallback: 0, greeted: false };
+  chat.memory ||= { topics: {}, fallback: 0, greeted: false, greetedAt: 0 };
   const flow = chat.bookingFlow, mem = chat.memory;
   const detected = detectSpecialty(userText);
   if (detected) flow.spec = detected;
-  const spec = detected || flow.spec || SPEC_MAP[2];
+  const spec = detected || flow.spec || SPEC_MAP[0];
 
   const sayR = (key, params) => { result.ssrc = 'R'; result.skey = key; result.sparams = params; result.text = sophiaText(key, params); return result.text; };
   const sayT = (key, params) => { result.ssrc = 'T'; result.skey = key; result.sparams = params; result.text = t(key, params); return result.text; };
-  const hoursStr = `${t('hours.weekdays')} 07:00–16:30 · ${t('hours.sat')} 08:00–13:00`;
+  const fmtH = h => h ? `${h.open}–${h.close}` : t('hours.closed');
+  const hoursStr = `${t('hours.weekdays')} ${fmtH(HOURS[1])} · ${t('hours.sat')} ${fmtH(HOURS[6])} · ${t('hours.sun')} ${fmtH(HOURS[0])}`;
 
   /* Escolha de horário → cria agendamento de verdade */
   const chosen = findChosenSlot(userText);
@@ -267,18 +364,42 @@ export function sophiaRespond(chat, userText, opts = {}) {
       handoff('Emergência detectada — paciente orientado a ligar 192 (SAMU).', true);
       sayR('emergency');
       break;
-    case 'greeting':
-      if (mem.greeted) sayT('sophia.already.greeting'); else { sayR('greeting'); mem.greeted = true; }
+    case 'greeting': {
+      /* Humanizado: responde à saudação do momento, como uma pessoa */
+      const greeting = greetingKind(userText);
+      /* Re-cumprimenta se a última saudação foi há mais de 4h */
+      const RE_GREET_MS = 4 * 3600 * 1000;
+      const canReGreet = !mem.greeted || (Date.now() - mem.greetedAt) > RE_GREET_MS;
+      if (!canReGreet) {
+        sayT('sophia.already.greeting');
+      } else {
+        const appt = patientAppointmentToday(chat);
+        if (appt) {
+          /* Lembra o paciente da consulta do dia de forma natural */
+          const type = state.apptTypes.find(x => x.id === appt.type);
+          const prof = DOCTOR_NAME(appt.doctor);
+          sayR(greeting || 'greeting');
+          mem.greeted = true; mem.greetedAt = Date.now();
+          result.text += `\n\nAproveito para lembrar: você tem consulta hoje às ${appt.time}${type ? ' (' + loc(type.name) + ')' : ''}${prof ? ' com ' + prof : ''}. Quer confirmar ou remarcar?`;
+        } else {
+          sayR(greeting || 'greeting');
+          mem.greeted = true; mem.greetedAt = Date.now();
+        }
+      }
       break;
-    case 'specialties':
-      if (mem.topics.specialties) sayT('sophia.already.specialties');
-      else { sayT('sophia.specialties.list', { n: SPECIALTIES.length, list: SPECIALTIES.map(loc).join(', ') }); mem.topics.specialties = true; }
+    }
+    case 'isAI':
+      sayR('isAI');
+      break;
+    case 'services':
+      if (mem.topics.services) sayT('sophia.already.specialties');
+      else { sayR('services'); mem.topics.services = true; }
       break;
     case 'health':
-      sayR('health'); flow.step = 'await_slot'; flow.spec = spec; result.slots = availableSlots(0, 3); break;
+      sayR('safety'); flow.step = 'await_slot'; flow.spec = spec; result.slots = availableSlots(0, 3); break;
     case 'price':
       if (mem.topics.price) sayT('sophia.already.price', { min: { __m: 150 } });
-      else { sayR('price'); mem.topics.price = true; }
+      else { sayR('values'); mem.topics.price = true; }
       if (state.settings.playbook.pb2) { flow.step = 'await_slot'; flow.spec = spec; result.slots = availableSlots(0, 3); }
       break;
     case 'hours':
@@ -287,17 +408,29 @@ export function sophiaRespond(chat, userText, opts = {}) {
     case 'location':
       if (mem.topics.location) sayT('sophia.already.location', { addr: loc(state.settings.profile.address) }); else { sayR('location'); mem.topics.location = true; }
       break;
+    case 'faq': {
+      if (/estacionamento|parking/i.test(userText)) sayR('faqParking');
+      else if (/nota fiscal|recibo|invoice|factura/i.test(userText)) sayR('faqNote');
+      else if (/acompanhante|companion|accompagnant/i.test(userText)) sayR('faqAccompaniant');
+      else sayR('dontKnow');
+      break;
+    }
     case 'insurance': sayR('insurance'); break;
     case 'payment': sayR('payment'); break;
+    case 'reschedule': sayR('reschedule'); flow.step = 'await_slot'; flow.spec = spec; result.slots = availableSlots(0, 3); break;
+    case 'cancel': sayR('cancel'); break;
     case 'thanks': sayR('thanks'); break;
     case 'escalate':
+      /* Sophia permanece trabalhando mesmo fora do horário normal quando ativa */
+      sayR('transferInHours');
       handoff(`Pedido/assunto sensível detectado: "${userText.slice(0, 90)}"`);
       break;
     case 'book': {
       flow.step = 'await_slot'; flow.spec = spec;
       const slots = availableSlots(0, 3);
       result.slots = slots;
-      sayR('slots', { slots: slots.map(s => s.label).join(' · '), price: { __m: spec.price } });
+      if (slots.length) sayR('slots', { slots: slots.map(s => s.label).join(' · '), price: { __m: spec.price } });
+      else sayR('pending');
       result.actions.push('offer_slots');
       if (!opts.noSideEffects && !state.funnel.flatMap(c => c.items).find(i => i.chatId === chat.id)) {
         addLead('lead', { name: chat.name, value: spec.price, desc: `Interesse em ${spec.name}`, chatId: chat.id });
@@ -313,11 +446,18 @@ export function sophiaRespond(chat, userText, opts = {}) {
   return result;
 }
 
+/* Nome do profissional por ID (para mensagens) */
+function DOCTOR_NAME(id) {
+  const d = DOCTORS.find(x => x.id === id);
+  return d ? d.name : null;
+}
+
 function intentLabel(intent) {
   const map = {
-    greeting: 'Saudação', specialties: 'Especialidades', health: 'Sintomas (sem diagnóstico)',
-    price: 'Preços', hours: 'Horários', location: 'Localização', insurance: 'Convênios',
-    payment: 'Pagamento', escalate: 'Escalonamento', book: 'Agendamento', thanks: 'Agradecimento', emergency: 'Emergência', fallback: 'Geral'
+    greeting: 'Saudação', isAI: 'Identificação', services: 'Serviços', health: 'Sintomas (sem diagnóstico)',
+    price: 'Valores', hours: 'Horários', location: 'Localização', insurance: 'Convênios',
+    payment: 'Pagamento', faq: 'Dúvidas frequentes', reschedule: 'Remarcação', cancel: 'Cancelamento',
+    escalate: 'Escalonamento', book: 'Agendamento', thanks: 'Agradecimento', emergency: 'Emergência', fallback: 'Geral'
   };
   return map[intent] || 'Geral';
 }
@@ -339,78 +479,112 @@ export function sophiaReplyToChat(chatId, userText, delay = 1100) {
    AGENTE INTERNO — o "gerente" que responde com dados do estado
    ===================================================================== */
 export function internalAgentAnswer(query) {
-  const q = query.toLowerCase();
+  const q = String(query || '').toLowerCase();
   const lang = getLang();
+  const demo = !(typeof window !== 'undefined' && window.MEATENDE_CONFIG?.mode === 'api');
+  const L = (pt, en, es, fr) => ({ pt, en, es, fr }[lang]);
+  const finite = v => v !== null && v !== undefined && Number.isFinite(Number(v));
+  const days = Array.isArray(state.metrics?.days) ? state.metrics.days : [];
   const today = todayAppointments();
-  const revenueToday = today.reduce((s, a) => s + (state.apptTypes.find(t => t.id === a.type)?.price || 0), 0);
-  const monthRevenue = state.metrics.days.slice(-30).reduce((s, d) => s + d.revenue, 0);
-  const chats7 = state.metrics.days.slice(-7).reduce((s, d) => s + d.chats, 0);
-  const books7 = state.metrics.days.slice(-7).reduce((s, d) => s + d.bookings, 0);
-  const conv = chats7 ? Math.round(books7 / chats7 * 100) : 0;
+  const typePrice = a => Number(state.apptTypes.find(x => x.id === a.type)?.price) || 0;
+  const revenueToday = today.reduce((s, a) => s + typePrice(a), 0);
+  const last30 = days.slice(-30), last7 = days.slice(-7);
+  const monthRevenue = last30.reduce((s, d) => s + (finite(d.revenue) ? Number(d.revenue) : 0), 0);
+  const chats7Vals = last7.map(d => finite(d.chats) ? Number(d.chats) : null).filter(v => v !== null);
+  const chats7 = chats7Vals.length ? chats7Vals.reduce((s, v) => s + v, 0) : null;
+  const books7 = last7.reduce((s, d) => s + (finite(d.bookings) ? Number(d.bookings) : 0), 0);
+  const conv = chats7 ? Math.round(books7 / chats7 * 100) : null;
+  // Ticket médio real: receita concluída / agendamentos concluídos (30d).
+  const cutoff = dateKey(addDays(new Date(), -29));
+  const done30 = state.appointments.filter(a => a.status === 'done' && a.date >= cutoff);
+  const doneRevenue = demo ? monthRevenue : done30.reduce((s, a) => s + typePrice(a), 0);
+  const ticket = done30.length ? Math.round(doneRevenue / done30.length) : null;
   const waiting = state.queue.filter(x => x.status === 'waiting').length;
   const breached = state.queue.filter(x => x.seconds < 0).length;
   const needs = state.issues.length;
   const pipeline = funnelTotal(['lead', 'qualified', 'scheduled', 'confirmed']);
   const won = funnelTotal(['done']);
+  const pending = state.appointments.filter(a => a.status === 'pending').length;
+  const notMeasured = L('não medido', 'not measured', 'no medido', 'non mesuré');
+  const notSynced = L('não sincroniza no modo real', 'not synced in real mode', 'no se sincroniza en modo real', 'non synchronisé en mode réel');
 
-  const L = (pt, en, es, fr) => ({ pt, en, es, fr }[lang]);
-
-  if (/faturamento|receita|vendas|revenue|sales|ingresos|revenu|ventes|dinheiro/.test(q)) {
+  if (/faturamento|receita|vendas|revenue|sales|ingresos|revenu|ventes|dinheiro|ticket/.test(q)) {
+    if (!demo && !days.length) return L(
+      `📊 Receita: ${notMeasured} para o seu perfil ou sem dados no período. Hoje há ${today.length} agendamento(s) na agenda.`,
+      `📊 Revenue: ${notMeasured} for your role or no data in the period. Today there are ${today.length} appointment(s).`,
+      `📊 Ingresos: ${notMeasured} para tu perfil o sin datos. Hoy hay ${today.length} cita(s).`,
+      `📊 Revenus : ${notMeasured} pour votre profil ou aucune donnée. Aujourd’hui : ${today.length} RDV.`);
     return L(
-      `📊 Faturamento estimado do mês: ${money(monthRevenue)}. Só hoje são ${today.length} consultas, somando ${money(revenueToday)}. O pipeline aberto no funil soma ${money(pipeline)} e já realizamos ${money(won)} em procedimentos. Ticket médio: ${money(Math.round(monthRevenue / 46))}. Quer que eu detalhe por especialidade?`,
-      `📊 Estimated monthly revenue: ${money(monthRevenue)}. Today alone: ${today.length} appointments totaling ${money(revenueToday)}. Open pipeline: ${money(pipeline)}; completed procedures: ${money(won)}. Average ticket: ${money(Math.round(monthRevenue / 46))}. Want a breakdown by specialty?`,
-      `📊 Ingresos estimados del mes: ${money(monthRevenue)}. Solo hoy: ${today.length} citas por ${money(revenueToday)}. Pipeline abierto: ${money(pipeline)}; procedimientos realizados: ${money(won)}. Ticket medio: ${money(Math.round(monthRevenue / 46))}. ¿Lo detallo por especialidad?`,
-      `📊 Revenu mensuel estimé : ${money(monthRevenue)}. Aujourd’hui : ${today.length} consultations pour ${money(revenueToday)}. Pipeline ouvert : ${money(pipeline)} ; actes réalisés : ${money(won)}. Panier moyen : ${money(Math.round(monthRevenue / 46))}. Je détaille par spécialité ?`
-    );
+      `📊 ${demo ? 'Faturamento estimado (demo)' : 'Receita realizada (concluídas, 30 dias)'}: ${money(demo ? monthRevenue : doneRevenue)}. Hoje: ${today.length} consulta(s), ${money(revenueToday)} previstos. Pipeline aberto: ${money(pipeline)}; ganho: ${money(won)}; pendentes de confirmação: ${pending}. Ticket médio: ${ticket === null ? '— (' + notMeasured + ')' : money(ticket)}.`,
+      `📊 ${demo ? 'Estimated revenue (demo)' : 'Realized revenue (completed, 30 days)'}: ${money(demo ? monthRevenue : doneRevenue)}. Today: ${today.length} appointment(s), ${money(revenueToday)} expected. Open pipeline: ${money(pipeline)}; won: ${money(won)}; pending confirmation: ${pending}. Average ticket: ${ticket === null ? '— (' + notMeasured + ')' : money(ticket)}.`,
+      `📊 ${demo ? 'Ingresos estimados (demo)' : 'Ingresos realizados (completadas, 30 días)'}: ${money(demo ? monthRevenue : doneRevenue)}. Hoy: ${today.length} cita(s), ${money(revenueToday)} previstos. Pipeline abierto: ${money(pipeline)}; ganado: ${money(won)}; pendientes: ${pending}. Ticket medio: ${ticket === null ? '— (' + notMeasured + ')' : money(ticket)}.`,
+      `📊 ${demo ? 'Revenu estimé (démo)' : 'Revenus réalisés (terminés, 30 jours)'} : ${money(demo ? monthRevenue : doneRevenue)}. Aujourd’hui : ${today.length} RDV, ${money(revenueToday)} prévus. Pipeline ouvert : ${money(pipeline)} ; gagné : ${money(won)} ; en attente : ${pending}. Panier moyen : ${ticket === null ? '— (' + notMeasured + ')' : money(ticket)}.`);
   }
   if (/convers|taxa|desempenho|conversion|rate|performance|conversi|taux/.test(q)) {
+    if (conv === null) return L(
+      `🎯 Conversão: ${notMeasured} sem integração de mensagens (conversas não são contadas). Agendamentos nos últimos 7 dias: ${books7}. Resolvido sem humano e tempo de resposta: ${notMeasured}.`,
+      `🎯 Conversion: ${notMeasured} without a messaging integration (chats are not counted). Bookings in the last 7 days: ${books7}. Solved-without-human and response time: ${notMeasured}.`,
+      `🎯 Conversión: ${notMeasured} sin integración de mensajes. Citas en 7 días: ${books7}. Resuelto sin humano y respuesta: ${notMeasured}.`,
+      `🎯 Conversion : ${notMeasured} sans intégration de messagerie. RDV sur 7 jours : ${books7}. Résolu sans humain et délai : ${notMeasured}.`);
     return L(
-      `🎯 Conversão de leads em agendamentos nos últimos 7 dias: ${conv}% (${books7} de ${chats7} conversas). A Sophia resolveu ${state.counters.solvedPct}% dos atendimentos sozinha, com 1ª resposta média de ${state.counters.avgResponse}s. O gargalo atual: ${needs} caso(s) aguardando humano — cada hora de espera reduz a conversão em ~8%.`,
-      `🎯 Lead-to-booking conversion (last 7 days): ${conv}% (${books7} of ${chats7} chats). Sophia handled ${state.counters.solvedPct}% alone, avg first response ${state.counters.avgResponse}s. Current bottleneck: ${needs} case(s) awaiting a human — each hour of wait cuts conversion by ~8%.`,
-      `🎯 Conversión de leads (últimos 7 días): ${conv}% (${books7} de ${chats7} chats). Sophia resolvió ${state.counters.solvedPct}% sola, 1ª respuesta media ${state.counters.avgResponse}s. Cuello de botella: ${needs} caso(s) esperando humano — cada hora de espera reduce ~8% la conversión.`,
-      `🎯 Conversion lead→RDV (7 jours) : ${conv}% (${books7} sur ${chats7}). Sophia a géré ${state.counters.solvedPct}% seule, 1re réponse en ${state.counters.avgResponse}s. Goulot : ${needs} cas en attente d’humain — chaque heure d’attente coûte ~8% de conversion.`
-    );
+      `🎯 Conversão de leads em agendamentos nos últimos 7 dias: ${conv}% (${books7} de ${chats7} conversas)${demo ? ' (demo)' : ''}. ${demo ? `Sophia resolveu ${state.counters.solvedPct}% sozinha, 1ª resposta média de ${state.counters.avgResponse}s.` : `Resolvido sem humano: ${notMeasured}.`} Pendências: ${needs}.`,
+      `🎯 Lead-to-booking conversion (last 7 days): ${conv}% (${books7} of ${chats7} chats)${demo ? ' (demo)' : ''}. ${demo ? `Sophia handled ${state.counters.solvedPct}% alone, avg first response ${state.counters.avgResponse}s.` : `Solved without human: ${notMeasured}.`} Pending: ${needs}.`,
+      `🎯 Conversión (7 días): ${conv}% (${books7} de ${chats7} chats)${demo ? ' (demo)' : ''}. ${demo ? `Sophia resolvió ${state.counters.solvedPct}% sola, respuesta media ${state.counters.avgResponse}s.` : `Resuelto sin humano: ${notMeasured}.`} Pendientes: ${needs}.`,
+      `🎯 Conversion (7 jours) : ${conv}% (${books7} sur ${chats7})${demo ? ' (démo)' : ''}. ${demo ? `Sophia a géré ${state.counters.solvedPct}% seule, réponse moyenne ${state.counters.avgResponse}s.` : `Résolu sans humain : ${notMeasured}.`} En attente : ${needs}.`);
   }
   if (/fila|espera|queue|waiting|cola|file|attente|sla/.test(q)) {
+    if (!demo) return L(
+      `⏱️ Fila/SLA: ${notSynced} (sem integração de mensagens), então não há espera medida. O que dá para ver na agenda: ${pending} agendamento(s) pendente(s) de confirmação.`,
+      `⏱️ Queue/SLA: ${notSynced} (no messaging integration), so no wait is measured. From the schedule: ${pending} appointment(s) pending confirmation.`,
+      `⏱️ Cola/SLA: ${notSynced} (sin integración de mensajes); no hay espera medida. En agenda: ${pending} cita(s) pendiente(s).`,
+      `⏱️ File/SLA : ${notSynced} (sans messagerie), aucune attente mesurée. Planning : ${pending} RDV en attente.`);
     const worst = [...state.queue].sort((a, b) => a.seconds - b.seconds)[0];
     return L(
-      `⏱️ Fila agora: ${state.queue.length} contatos, ${waiting} aguardando primeira resposta e ${breached} com SLA estourado (>15 min). Caso mais crítico: ${worst ? worst.name + ' (' + Math.max(0, Math.round((SLA_SECONDS - worst.seconds) / 60)) + ' min de espera)' : '—'}. ${needs} item(ns) em "Precisa de você". Recomendo assumir os de prioridade alta primeiro.`,
-      `⏱️ Queue now: ${state.queue.length} contacts, ${waiting} awaiting first reply, ${breached} breached (>15 min). Most critical: ${worst ? worst.name : '—'}. ${needs} item(s) in "Needs you". I suggest taking high-priority ones first.`,
-      `⏱️ Cola ahora: ${state.queue.length} contactos, ${waiting} esperando respuesta, ${breached} con SLA excedido. Más crítico: ${worst ? worst.name : '—'}. ${needs} elemento(s) en "Requiere de ti". Recomiendo los de prioridad alta primero.`,
-      `⏱️ File : ${state.queue.length} contacts, ${waiting} en attente, ${breached} hors SLA. Plus critique : ${worst ? worst.name : '—'}. ${needs} point(s) dans « Besoin de vous ». Priorisez les urgents.`
-    );
+      `⏱️ Fila agora (demo): ${state.queue.length} contatos, ${waiting} aguardando primeira resposta e ${breached} com SLA estourado (>15 min). Caso mais crítico: ${worst ? worst.name + ' (' + Math.max(0, Math.round((SLA_SECONDS - worst.seconds) / 60)) + ' min de espera)' : '—'}. ${needs} item(ns) em "Precisa de você".`,
+      `⏱️ Queue now (demo): ${state.queue.length} contacts, ${waiting} awaiting first reply, ${breached} breached (>15 min). Most critical: ${worst ? worst.name : '—'}. ${needs} item(s) in "Needs you".`,
+      `⏱️ Cola ahora (demo): ${state.queue.length} contactos, ${waiting} esperando respuesta, ${breached} fuera de SLA. Más crítico: ${worst ? worst.name : '—'}. ${needs} elemento(s) en "Requiere de ti".`,
+      `⏱️ File (démo) : ${state.queue.length} contacts, ${waiting} en attente, ${breached} hors SLA. Plus critique : ${worst ? worst.name : '—'}. ${needs} point(s) en attente.`);
   }
-  if (/m[ée]dico|doutor|agenda|hor[áa]rio|livre|doctor|schedule|free|agenda|dispo/.test(q)) {
-    const busiest = today.length;
+  if (/m[ée]dico|doutor|profissional|agenda|hor[áa]rio|livre|doctor|schedule|free|dispo/.test(q)) {
+    const perDoctor = DOCTORS.filter(d => d.active !== false).map(d => {
+      const n = today.filter(a => a.doctor === d.id).length;
+      return `${d.name}: ${n}`;
+    }).join(' · ');
+    const slots = availableSlots(1, 5).length;
     return L(
-      `🗓️ Hoje temos ${busiest} consultas (${today.filter(a => a.status === 'confirmed').length} confirmadas). A Dra. Juliana Paes tem 2 horários livres à tarde; o Dr. Carlos Eduardo está 90% ocupado. Amanhã há ${availableSlots(1, 5).length}+ vagas a partir das 07h. Quer que a Sophia ofereça esses horários aos leads em negociação?`,
-      `🗓️ Today: ${busiest} appointments (${today.filter(a => a.status === 'confirmed').length} confirmed). Dr. Juliana Paes has 2 free afternoon slots; Dr. Carlos Eduardo is 90% booked. Tomorrow has ${availableSlots(1, 5).length}+ openings from 7:00. Should Sophia offer these to leads in negotiation?`,
-      `🗓️ Hoy: ${busiest} citas (${today.filter(a => a.status === 'confirmed').length} confirmadas). Juliana Paes tiene 2 huecos por la tarde; Carlos Eduardo está al 90%. Mañana hay ${availableSlots(1, 5).length}+ plazas desde las 07. ¿Sophia las ofrece a los leads?`,
-      `🗓️ Aujourd’hui : ${busiest} consultations (${today.filter(a => a.status === 'confirmed').length} confirmées). Juliana Paes a 2 créneaux l’après-midi ; Carlos Eduardo est à 90%. Demain : ${availableSlots(1, 5).length}+ créneaux dès 7h. Sophia les propose aux leads ?`
-    );
+      `🗓️ Hoje: ${today.length} consulta(s) (${today.filter(a => a.status === 'confirmed').length} confirmadas, ${today.filter(a => a.status === 'pending').length} pendentes). ${perDoctor || 'Sem profissionais ativos cadastrados.'} Amanhã há ${slots}+ horário(s) livre(s) na grade configurada.`,
+      `🗓️ Today: ${today.length} appointment(s) (${today.filter(a => a.status === 'confirmed').length} confirmed, ${today.filter(a => a.status === 'pending').length} pending). ${perDoctor || 'No active professionals registered.'} Tomorrow has ${slots}+ free slot(s) in the configured grid.`,
+      `🗓️ Hoy: ${today.length} cita(s) (${today.filter(a => a.status === 'confirmed').length} confirmadas, ${today.filter(a => a.status === 'pending').length} pendientes). ${perDoctor || 'Sin profesionales activos.'} Mañana hay ${slots}+ hueco(s) libre(s).`,
+      `🗓️ Aujourd’hui : ${today.length} RDV (${today.filter(a => a.status === 'confirmed').length} confirmés, ${today.filter(a => a.status === 'pending').length} en attente). ${perDoctor || 'Aucun praticien actif.'} Demain : ${slots}+ créneau(x) libre(s).`);
   }
   if (/perd|perda|lost|gargalo|pierdo|perds|probl|problem/.test(q)) {
-    const lost = state.funnel.find(c => c.id === 'lost');
-    const lostValue = lost.items.reduce((s, i) => s + i.value, 0);
+    if (!demo) {
+      const lostCol = state.funnel.find(c => c.id === 'lost') || { items: [] };
+      const lostVal = lostCol.items.reduce((sum, i) => sum + (Number(i.value) || 0), 0);
+      return L(
+        `🔎 Leads perdidos registrados: ${lostCol.items.length} (${money(lostVal)}). Agenda: ${pending} pendente(s) de confirmação e ${state.appointments.filter(a => a.status === 'cancelled').length} cancelado(s) no total carregado.`,
+        `🔎 Recorded lost leads: ${lostCol.items.length} (${money(lostVal)}). Schedule: ${pending} pending confirmation and ${state.appointments.filter(a => a.status === 'cancelled').length} cancelled in the loaded data.`,
+        `🔎 Leads perdidos registrados: ${lostCol.items.length} (${money(lostVal)}). Agenda: ${pending} pendiente(s) y ${state.appointments.filter(a => a.status === 'cancelled').length} cancelada(s).`,
+        `🔎 Leads perdus enregistrés : ${lostCol.items.length} (${money(lostVal)}). Planning : ${pending} en attente et ${state.appointments.filter(a => a.status === 'cancelled').length} annulé(s).`);
+    }
+    const lost = state.funnel.find(c => c.id === 'lost') || { items: [] };
+    const lostValue = lost.items.reduce((s, i) => s + (i.value || 0), 0);
     return L(
-      `🔎 Estamos perdendo vendas em 3 pontos: (1) ${lost.items.length} lead(s) no estágio "Perdido" (${money(lostValue)}) — motivo principal: preço; (2) ${needs} escalonamentos sem resposta — resposta rápida recuperaria ~30%; (3) leads sem follow-up após 48h. Ação recomendada: ativar follow-up automático e responder os itens de "Precisa de você" agora. Posso preparar a lista?`,
-      `🔎 We're losing sales at 3 points: (1) ${lost.items.length} lost lead(s) (${money(lostValue)}) — main reason: price; (2) ${needs} unanswered escalations — fast replies could recover ~30%; (3) leads without 48h follow-up. Recommended: enable auto follow-up and clear "Needs you" now. Shall I prepare the list?`,
-      `🔎 Perdemos ventas en 3 puntos: (1) ${lost.items.length} lead(s) perdidos (${money(lostValue)}) — motivo: precio; (2) ${needs} escalados sin respuesta — responder rápido recupera ~30%; (3) leads sin seguimiento 48h. Recomiendo activar follow-up y limpiar "Requiere de ti". ¿Preparo la lista?`,
-      `🔎 Pertes à 3 niveaux : (1) ${lost.items.length} lead(s) perdu(s) (${money(lostValue)}) — prix ; (2) ${needs} escalades sans réponse — répondre vite récupère ~30% ; (3) leads sans relance 48h. Activez la relance auto et videz « Besoin de vous ». Je prépare la liste ?`
-    );
+      `🔎 Na demo: ${lost.items.length} lead(s) perdido(s) (${money(lostValue)}), ${needs} escalonamento(s) sem resposta e leads sem follow-up após 48h são os gargalos simulados.`,
+      `🔎 In the demo: ${lost.items.length} lost lead(s) (${money(lostValue)}), ${needs} unanswered escalation(s) and leads without 48h follow-up are the simulated bottlenecks.`,
+      `🔎 En la demo: ${lost.items.length} lead(s) perdido(s) (${money(lostValue)}), ${needs} escalado(s) sin respuesta y leads sin seguimiento son los cuellos simulados.`,
+      `🔎 Dans la démo : ${lost.items.length} lead(s) perdu(s) (${money(lostValue)}), ${needs} escalade(s) sans réponse et leads sans relance sont les goulots simulés.`);
   }
   if (/resumo|hoje|today|summary|resumen|r[ée]sum[ée]|dia/.test(q)) {
     return L(
-      `☀️ Resumo do dia: ${today.length} consultas (${money(revenueToday)} previstos), ${state.counters.chatsToday} conversas no WhatsApp, SLA médio de ${state.counters.avgResponse}s e ${needs} pendência(s) para você. Conversão da semana: ${conv}%. Sophia está ${state.autopilot ? 'no piloto automático ✅' : 'pausada ⚠️ — reative para não perder leads'}. Destaque: Odontologia lidera a procura hoje.`,
-      `☀️ Today: ${today.length} appointments (${money(revenueToday)} expected), ${state.counters.chatsToday} WhatsApp chats, avg SLA ${state.counters.avgResponse}s, ${needs} pending item(s) for you. Weekly conversion: ${conv}%. Sophia is ${state.autopilot ? 'on autopilot ✅' : 'paused ⚠️ — re-enable to avoid losing leads'}. Dentistry leads demand today.`,
-      `☀️ Resumen: ${today.length} citas (${money(revenueToday)} previstos), ${state.counters.chatsToday} chats, SLA medio ${state.counters.avgResponse}s, ${needs} pendiente(s). Conversión semanal: ${conv}%. Sophia está ${state.autopilot ? 'en piloto automático ✅' : 'pausada ⚠️'}. Odontología lidera hoy.`,
-      `☀️ Résumé : ${today.length} RDV (${money(revenueToday)} prévus), ${state.counters.chatsToday} conversations, SLA moyen ${state.counters.avgResponse}s, ${needs} point(s) en attente. Conversion hebdo : ${conv}%. Sophia est ${state.autopilot ? 'en pilote auto ✅' : 'en pause ⚠️'}. La dentisterie domine aujourd’hui.`
-    );
+      `☀️ Resumo${demo ? ' (demo)' : ''}: ${today.length} consulta(s) hoje (${money(revenueToday)} previstos), ${pending} pendente(s) de confirmação no total, conversão semanal ${conv === null ? '— (' + notMeasured + ')' : conv + '%'}. Piloto automático: ${state.autopilotKnown === false ? '—' : state.autopilot ? 'ligado' : 'desligado'}${demo ? '' : ' (mensagens em sandbox)'}.`,
+      `☀️ Summary${demo ? ' (demo)' : ''}: ${today.length} appointment(s) today (${money(revenueToday)} expected), ${pending} pending confirmation overall, weekly conversion ${conv === null ? '— (' + notMeasured + ')' : conv + '%'}. Autopilot: ${state.autopilotKnown === false ? '—' : state.autopilot ? 'on' : 'off'}${demo ? '' : ' (messaging in sandbox)'}.`,
+      `☀️ Resumen${demo ? ' (demo)' : ''}: ${today.length} cita(s) hoy (${money(revenueToday)} previstos), ${pending} pendiente(s), conversión semanal ${conv === null ? '— (' + notMeasured + ')' : conv + '%'}. Piloto automático: ${state.autopilotKnown === false ? '—' : state.autopilot ? 'activado' : 'desactivado'}${demo ? '' : ' (mensajes en sandbox)'}.`,
+      `☀️ Résumé${demo ? ' (démo)' : ''} : ${today.length} RDV aujourd’hui (${money(revenueToday)} prévus), ${pending} en attente, conversion hebdo ${conv === null ? '— (' + notMeasured + ')' : conv + '%'}. Pilote auto : ${state.autopilotKnown === false ? '—' : state.autopilot ? 'activé' : 'désactivé'}${demo ? '' : ' (messagerie en sandbox)'}.`);
   }
   return L(
-    `Boa pergunta! Cruzando os dados: hoje temos ${today.length} consultas (${money(revenueToday)}), conversão semanal de ${conv}%, ${state.queue.length} contatos na fila e ${money(pipeline)} em pipeline. A Sophia resolve ${state.counters.solvedPct}% sozinha. Posso detalhar faturamento, conversão, fila, agenda ou onde você perde vendas — é só perguntar.`,
-    `Good question! Cross-referencing: today ${today.length} appointments (${money(revenueToday)}), weekly conversion ${conv}%, ${state.queue.length} contacts in queue, ${money(pipeline)} in pipeline. Sophia handles ${state.counters.solvedPct}% alone. Ask me about revenue, conversion, queue, schedule or lost sales.`,
-    `¡Buena pregunta! Cruzando datos: hoy ${today.length} citas (${money(revenueToday)}), conversión semanal ${conv}%, ${state.queue.length} en cola y ${money(pipeline)} en pipeline. Sophia resuelve ${state.counters.solvedPct}% sola. Pregúntame por ingresos, conversión, cola, agenda o pérdidas.`,
-    `Bonne question ! En croisant : aujourd’hui ${today.length} RDV (${money(revenueToday)}), conversion hebdo ${conv}%, ${state.queue.length} en file, ${money(pipeline)} en pipeline. Sophia gère ${state.counters.solvedPct}% seule. Interrogez-moi sur revenus, conversion, file, planning ou pertes.`
-  );
+    `Posso resumir apenas os dados disponíveis${demo ? ' da demo' : ''}: hoje ${today.length} consulta(s) (${money(revenueToday)} previstos), ${pending} pendente(s), conversão semanal ${conv === null ? '— (' + notMeasured + ')' : conv + '%'}, pipeline ${money(pipeline)}. Pergunte por faturamento, conversão, fila, agenda ou perdas.`,
+    `I can only summarize available data${demo ? ' from the demo' : ''}: today ${today.length} appointment(s) (${money(revenueToday)} expected), ${pending} pending, weekly conversion ${conv === null ? '— (' + notMeasured + ')' : conv + '%'}, pipeline ${money(pipeline)}. Ask about revenue, conversion, queue, schedule or losses.`,
+    `Solo resumo los datos disponibles${demo ? ' de la demo' : ''}: hoy ${today.length} cita(s) (${money(revenueToday)} previstos), ${pending} pendiente(s), conversión ${conv === null ? '— (' + notMeasured + ')' : conv + '%'}, pipeline ${money(pipeline)}. Pregunta por ingresos, conversión, cola, agenda o pérdidas.`,
+    `Je résume uniquement les données disponibles${demo ? ' de la démo' : ''} : aujourd’hui ${today.length} RDV (${money(revenueToday)} prévus), ${pending} en attente, conversion ${conv === null ? '— (' + notMeasured + ')' : conv + '%'}, pipeline ${money(pipeline)}. Demandez revenus, conversion, file, planning ou pertes.`);
 }

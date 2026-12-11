@@ -14,6 +14,7 @@ model Clinic {
   phone        String        @default("")
   address      String        @default("")
   greeting     String        @default("")
+  timezone     String        @default("America/Sao_Paulo")
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   users        User[]
@@ -24,6 +25,7 @@ model Clinic {
   setting      Setting?
   integrations Integration[]
   auditLogs    AuditLog[]
+  leads        Lead[]
 }
 
 model User {
@@ -119,12 +121,36 @@ model Appointment {
 }
 
 model Setting {
-  id          String  @id @default(uuid())
-  clinicId    String  @unique
-  exchangeUsd Float   @default(0.185)
-  exchangeEur Float   @default(0.17)
-  autopilot   Boolean @default(true)
+  id                       String  @id @default(uuid())
+  clinicId                 String  @unique
+  exchangeUsd              Float   @default(0.185)
+  exchangeEur              Float   @default(0.17)
+  autopilot                Boolean @default(true)
+  workingHours             String  @default("{\"0\":null,\"1\":{\"open\":\"07:00\",\"close\":\"16:30\"},\"2\":{\"open\":\"07:00\",\"close\":\"16:30\"},\"3\":{\"open\":\"07:00\",\"close\":\"16:30\"},\"4\":{\"open\":\"07:00\",\"close\":\"16:30\"},\"5\":{\"open\":\"07:00\",\"close\":\"16:30\"},\"6\":{\"open\":\"08:00\",\"close\":\"13:00\"}}")
+  holidays                 String  @default("[]")
+  appointmentBufferMinutes Int     @default(0)
+  // v1.2.0: JSON validado na aplicação (src/settings-json.js), TEXT no SQLite.
+  playbook                 String  @default("{\"pb1\":true,\"pb2\":true,\"pb3\":true,\"pb4\":true,\"pb5\":true,\"pb6\":true}")
+  quickReplies             String  @default("[]")
+  aiAgent                  String  @default("{\"prompt\":\"\",\"guardrails\":{\"g1\":true,\"g2\":true,\"g3\":true,\"g4\":true,\"g5\":true,\"g6\":true,\"g7\":true,\"g8\":true,\"g9\":true,\"g10\":true},\"channels\":{\"whatsapp\":false,\"instagram\":false,\"webchat\":false,\"telegram\":false},\"knowledge\":[],\"tone\":{\"formality\":35,\"warmth\":85,\"length\":40,\"emoji\":55},\"procedures\":[],\"versions\":[]}")
+  autopilotMode            String  @default("full")
+  autopilotOptions         String  @default("{\"confidence\":70,\"offhours\":true,\"followup\":true,\"remind\":true}")
   clinic      Clinic  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+}
+
+model Lead {
+  id        String   @id @default(uuid())
+  clinicId  String
+  name      String
+  desc      String   @default("")
+  value     Int      @default(0)
+  stage     String   @default("lead")
+  phone     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@index([clinicId, stage])
 }
 
 model Integration {

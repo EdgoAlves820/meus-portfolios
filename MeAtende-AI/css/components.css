@@ -58,7 +58,8 @@
 }
 .card.hoverable:hover { box-shadow: var(--sh-md); transform: translateY(-3px); border-color: var(--green-200); }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.card-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.card-head > div { min-width: 0; }
+.card-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .card-title .ic { color: var(--primary); }
 .card-sub { font-size: 12px; color: var(--text-soft); margin-top: 2px; }
 
@@ -68,7 +69,7 @@
 .section-actions { display: flex; gap: 9px; flex-wrap: wrap; }
 
 /* KPI */
-.kpi { position: relative; overflow: hidden; padding: 18px; }
+.kpi { position: relative; overflow: hidden; padding: 18px; display: flex; flex-direction: column; height: 100%; }
 .kpi::after {
   content: ''; position: absolute; top: -30px; right: -30px;
   width: 110px; height: 110px; border-radius: 50%;
@@ -94,7 +95,7 @@
 .kpi-delta.down { color: var(--red-500); background: var(--red-100); }
 .kpi-val { font-size: 27px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .kpi-label { font-size: 12px; font-weight: 700; color: var(--gray-600); margin-top: 4px; }
-.kpi-sub { font-size: 11px; color: var(--text-soft); margin-top: 3px; }
+.kpi-sub { font-size: 11px; color: var(--text-soft); margin-top: auto; padding-top: 3px; }
 
 /* ---------------- BADGES / CHIPS ---------------- */
 .badge {
@@ -316,9 +317,9 @@
 
 .donut-wrap { position: relative; display: inline-flex; }
 .donut-fill { transition: stroke-dashoffset 1.2s var(--ease); animation: donutIn 1.2s var(--ease); }
-.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 20px; }
 .donut-center strong { font-size: 21px; font-weight: 800; letter-spacing: -.02em; }
-.donut-center span { font-size: 9.5px; color: var(--text-soft); font-weight: 600; }
+.donut-center span { font-size: 9.5px; color: var(--text-soft); font-weight: 600; max-width: 82px; line-height: 1.25; }
 
 .funnel-viz { display: grid; gap: 8px; }
 .funnel-row { display: flex; align-items: center; gap: 10px; }
@@ -331,3 +332,28 @@
 }
 .funnel-bar strong { font-size: 14px; }
 .funnel-rate { font-size: 10.5px; font-weight: 800; color: var(--gray-400); white-space: nowrap; }
+
+/* v1.2.0: estados vazios honestos, selo demo/sandbox, acessibilidade */
+.chart-empty {
+  min-height: 120px; display: grid; place-items: center; text-align: center;
+  padding: 20px; border: 1.5px dashed var(--border); border-radius: var(--r-md);
+  color: var(--text-soft); font-size: 12.5px; font-weight: 600; background: var(--gray-50);
+}
+.chart-empty-inline { color: var(--text-soft); font-weight: 700; }
+.mode-badge {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  padding: 4px 9px; border-radius: var(--r-full);
+  background: var(--gold-100); color: var(--gold-700);
+  border: 1px solid var(--gold-200);
+  font-size: 10px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase;
+  white-space: nowrap;
+}
+.mode-badge-hero { background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.4); }
+.field-label { font-size: 12px; font-weight: 700; color: var(--gray-600); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacity: .55; }
+.switch input:disabled + .track { cursor: not-allowed; opacity: .55; }
+:focus-visible { outline: 2px solid var(--green-500); outline-offset: 2px; }

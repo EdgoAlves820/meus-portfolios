@@ -81,8 +81,13 @@
   .wa-back { display: inline-flex; }
   .msg { max-width: 88%; }
 
-  .queue-card { flex-wrap: wrap; }
+  .queue-card { flex-wrap: wrap; align-items: flex-start; }
   .queue-actions { width: 100%; justify-content: flex-end; }
+  .issue-head { flex-wrap: wrap; }
+  .confidence-meter { order: 3; width: 100%; padding-left: 56px; }
+  .confidence-meter .progress { flex: 1; width: auto; }
+  .card-head { flex-wrap: wrap; }
+  .card-head select.input { max-width: 168px; }
   .mode-cards { grid-template-columns: 1fr; }
   .itg-grid { grid-template-columns: 1fr; }
   .internal-wrap { height: calc(100vh - var(--topbar-h) - 96px); }
@@ -127,15 +132,21 @@
   .wa-composer { padding: 9px 10px; }
 
   .queue-card { padding: 13px; gap: 11px; }
-  .sla-ring { width: 54px; height: 54px; }
-  .queue-actions .btn { flex: 1; justify-content: center; }
-  .issue-actions .btn { flex: 1; justify-content: center; }
+  .sla-ring { width: 54px; height: 54px; margin-top: 2px; }
+  .sla-ring-label small { font-size: 6.5px; letter-spacing: 0; }
+  .queue-actions .btn, .issue-actions .btn { flex: 1 1 138px; justify-content: center; min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .dash-hero-date { border-radius: 16px; line-height: 1.45; }
 
   .sched-toolbar { gap: 8px; }
+  .sched-nav { width: 100%; }
   .sched-range { min-width: 0; font-size: 12.5px; }
   .week-grid { min-width: 860px; }
   .tabs { border-radius: var(--r-sm); }
   .tab { padding: 7px 11px; font-size: 11.5px; }
+  .date-strip { padding: 4px 6px; }
+  .ds-track { max-width: 100%; }
+  .ds-chip { min-width: 46px; padding: 5px 4px; }
+  .sch-jump { display: none; }
 
   .kanban-col { min-width: 236px; width: 236px; }
   .scenario-grid { grid-template-columns: 1fr; }
@@ -153,7 +164,18 @@
 
 /* Telas muito estreitas */
 @media (max-width: 360px) {
-  .kpi-grid, .queue-stats, .rep-kpis { grid-template-columns: 1fr; }
+  .main { padding: 10px; }
+  .topbar { padding: 0 10px; gap: 8px; }
+  .tb-left, .tb-right { gap: 6px; }
+  .kpi-grid, .queue-stats, .rep-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi { padding: 11px; }
+  .kpi-val { font-size: 18px; }
+  .kpi-label { font-size: 9.5px; line-height: 1.35; }
+  .kpi-sub { font-size: 9px; line-height: 1.35; }
+  .dash-hero { padding: 16px; }
+  .dash-hero-actions { grid-template-columns: 1fr; }
+  .dash-hero-actions .btn { font-size: 11.5px; }
+  .queue-actions .btn, .issue-actions .btn { flex-basis: 100%; }
 }
 
 /* ================= LARGE DESKTOP (1024+) ================= */
@@ -167,4 +189,19 @@
   .sidebar, .topbar, .toast-wrap, .scrim { display: none !important; }
   .main-wrap { margin-left: 0; }
   .card { box-shadow: none; border: 1px solid #ccc; }
+}
+
+/* v1.2.0: topbar funcional em 320px */
+@media (max-width: 380px) {
+  .topbar { padding: 0 8px; gap: 6px; }
+  .tb-left, .tb-right { gap: 4px; }
+  .tb-right { flex-shrink: 1; }
+  .topbar .icon-btn { width: 32px; height: 32px; flex-shrink: 0; }
+  .topbar .mode-badge { padding: 3px 6px; font-size: 9px; }
+  .lang-btn { padding: 0 6px !important; }
+  .search-pill, .autopilot-pill { display: none; }
+  .dropdown { max-width: calc(100vw - 12px); }
+}
+@media (max-width: 1024px) and (min-width: 769px) {
+  .brand .mode-badge { padding: 2px 5px; font-size: 8.5px; }
 }

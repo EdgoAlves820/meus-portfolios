@@ -1,6 +1,6 @@
 /* =====================================================================
    MeAtende AI — pages/whatsapp.js
-   Conversas em um só lugar: Sophia respondendo, agendando e vendendo.
+   Conversas demo/sandbox: sem integração real, nada é enviado a clientes.
    ===================================================================== */
 import { t, getLang } from '../i18n.js';
 import { loc, locList } from '../content.js';
@@ -11,6 +11,7 @@ import { toast, badge, emptyState, sectionHead } from '../ui.js';
 import { sophiaRespond, detectIntent, sophiaMessageText } from '../sophia.js';
 import { playTakeover, playBack, playAlert } from '../sound.js';
 import { navigate } from '../app.js';
+import { isApiMode } from '../api.js';
 
 let activeId = null;
 let filter = 'all';
@@ -20,10 +21,10 @@ let chatSlots = {}; // slots oferecidos por conversa
 let sendAs = 'client';
 
 const SIM_CLIENT = {
-  pt: ['Quero marcar uma consulta de odontologia', 'Quanto custa a dermatologia?', 'Vocês aceitam Unimed?', 'Qual o horário de sábado?', 'Pode ser o primeiro horário'],
-  en: ['I want to book a dental appointment', 'How much is dermatology?', 'Do you accept Unimed?', 'What are Saturday hours?', 'The first slot works'],
-  es: ['Quiero agendar odontología', '¿Cuánto cuesta dermatología?', '¿Aceptan Unimed?', '¿Cuál es el horario del sábado?', 'El primer horario sirve'],
-  fr: ['Je veux réserver en dentisterie', 'Combien coûte la dermatologie ?', 'Acceptez-vous Unimed ?', 'Quels sont les horaires du samedi ?', 'Le premier créneau me va']
+  pt: ['Quero marcar uma consulta inicial', 'Quanto custa a avaliação?', 'Vocês aceitam convênio?', 'Qual o horário de sábado?', 'Pode ser o primeiro horário'],
+  en: ['I want to book an initial consultation', 'How much is the evaluation?', 'Do you accept health insurance?', 'What are Saturday hours?', 'The first slot works'],
+  es: ['Quiero agendar una consulta inicial', '¿Cuánto cuesta la evaluación?', '¿Aceptan seguro médico?', '¿Cuál es el horario del sábado?', 'El primer horario sirve'],
+  fr: ['Je veux réserver une consultation initiale', 'Combien coûte l’évaluation ?', 'Acceptez-vous une assurance santé ?', 'Quels sont les horaires du samedi ?', 'Le premier créneau me va']
 };
 
 function filteredChats() {
@@ -41,7 +42,7 @@ function filteredChats() {
 
 function listHTML() {
   const chats = filteredChats();
-  if (!chats.length) return emptyState('message', t('c.empty'));
+  if (!chats.length) return emptyState('message', isApiMode() ? t('c.notSyncedSub') : t('c.empty'));
   return chats.map(c => {
     const last = c.messages[c.messages.length - 1];
     return `<div class="wa-item ${c.id === activeId ? 'active' : ''}" data-chat="${c.id}">
@@ -72,11 +73,11 @@ function msgHTML(m) {
 
 function chatHTML() {
   const c = getChat(activeId);
-  if (!c) return emptyState('messageCircle', t('wa.noChat'));
+  if (!c) return emptyState('messageCircle', isApiMode() ? t('c.notSyncedSub') : t('wa.noChat'));
   const slots = chatSlots[c.id];
   return `
     <div class="wa-chat-head">
-      <button class="icon-btn wa-back" id="wa-back">${icon('chevronLeft', 18)}</button>
+      <button type="button" class="icon-btn wa-back" id="wa-back" aria-label="${esc(t('c.back'))}">${icon('chevronLeft', 18)}</button>
       ${avatar(c.name, 38)}
       <div class="wa-chat-head-info">
         <b>${esc(c.name)} ${c.mode === 'ai' ? badge(t('wa.aiPilot'), 'green', 'sparkles') : badge(t('wa.humanMode'), 'gold', 'user')}</b>
@@ -95,11 +96,11 @@ function chatHTML() {
       ${contextualQuickReplies(c).map(q => `<button class="quick-chip" data-quick="${q.id}">${icon('zap', 11)} ${esc(loc(q.text).slice(0, 42))}…</button>`).join('')}
     </div>
     <form class="wa-composer" id="wa-form">
-      <select class="select" id="wa-sendas" style="width:auto;flex-shrink:0" title="">
+      <select class="select" id="wa-sendas" style="width:auto;flex-shrink:0" aria-label="${esc(t('wa.simulate'))}">
         <option value="client" ${sendAs === 'client' ? 'selected' : ''}>👤 ${t('wa.simulate')}</option>
         <option value="human" ${sendAs === 'human' ? 'selected' : ''}>🧑‍⚕️ ${t('wa.filter.human')}</option>
       </select>
-      <input class="input flex-1" id="wa-input" placeholder="${sendAs === 'client' ? t('wa.placeholderAi') : t('wa.placeholder')}" autocomplete="off">
+      <input class="input flex-1" id="wa-input" placeholder="${esc(sendAs === 'client' ? t('wa.placeholderAi') : t('wa.placeholder'))}" autocomplete="off" aria-label="${esc(t('wa.placeholder'))}">
       <button type="submit" class="wa-send" aria-label="${t('c.send')}">${icon('send', 18)}</button>
     </form>`;
 }
@@ -137,7 +138,7 @@ function infoHTML() {
     </div>
     <div class="info-block">
       <h5>${t('wa.stage')}</h5>
-      <select class="select" id="wa-stage">
+      <select class="select" id="wa-stage" aria-label="${esc(t('wa.stage'))}">
         ${stageOpts.map(s => `<option value="${s}" ${c.stage === s ? 'selected' : ''}>${t('funnel.' + s)}</option>`).join('')}
       </select>
     </div>
@@ -286,13 +287,14 @@ export default {
     if (c) c.unread = 0;
     sendAs = c?.mode === 'human' ? 'human' : 'client';
     return `
-      ${sectionHead(t('wa.title'), t('wa.sub'), `<button class="btn btn-primary" id="wa-simulate">${icon('whatsapp', 16)} ${t('wa.simulate')}</button>`)}
+      ${sectionHead(t('wa.title'), t('wa.sub'), `${badge(isApiMode() ? t('app.sandbox') : t('app.demo'), 'gold', isApiMode() ? 'shield' : 'flask')}<button type="button" class="btn btn-primary" id="wa-simulate" ${isApiMode() ? `disabled title="${esc(t('wa.simulateDisabled'))}"` : ''}>${icon('whatsapp', 16)} ${t('wa.simulate')}</button>`)}
+      ${isApiMode() ? `<div class="rep-insight">${icon('shield', 20)}<div><b>${t('c.notSynced')}</b><p>${t('wa.simulateDisabled')}</p></div></div>` : ''}
       <div class="wa-layout ${params.chatId ? 'chat-open' : ''}">
         <div class="wa-list">
           <div class="wa-list-head">
-            <div class="input-icon">${icon('search', 15)}<input class="input" id="wa-search" placeholder="${t('wa.searchPh')}" value="${esc(search)}"></div>
+            <div class="input-icon">${icon('search', 15)}<input class="input" id="wa-search" placeholder="${esc(t('wa.searchPh'))}" value="${esc(search)}" aria-label="${esc(t('wa.searchPh'))}"></div>
             <div class="wa-filters">
-              ${['all', 'ai', 'human', 'needs'].map(f => `<button class="chip chip-sm ${filter === f ? 'active' : ''}" data-filter="${f}">${t('wa.filter.' + f)}</button>`).join('')}
+              ${['all', 'ai', 'human', 'needs'].map(f => `<button type="button" class="chip chip-sm ${filter === f ? 'active' : ''}" data-filter="${f}" aria-pressed="${filter === f}">${t('wa.filter.' + f)}</button>`).join('')}
             </div>
           </div>
           <div class="wa-items" id="wa-items">${listHTML()}</div>
@@ -306,10 +308,11 @@ export default {
     $('#wa-search')?.addEventListener('input', debounce(e => { search = e.target.value; renderList(); }, 200));
     $$('[data-filter]', root).forEach(b => b.addEventListener('click', () => {
       filter = b.dataset.filter;
-      $$('[data-filter]', root).forEach(x => x.classList.toggle('active', x === b));
+      $$('[data-filter]', root).forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
       renderList();
     }));
     $('#wa-simulate')?.addEventListener('click', () => {
+      if (isApiMode()) return;
       const msgs = SIM_CLIENT[getLang()] || SIM_CLIENT.pt;
       sendAs = 'client';
       const sel = $('#wa-sendas'); if (sel) sel.value = 'client';

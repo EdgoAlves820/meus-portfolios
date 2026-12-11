@@ -8,6 +8,7 @@ import { $, $$, esc, fmtTime } from '../utils.js';
 import { state, commit } from '../store.js';
 import { sectionHead, badge } from '../ui.js';
 import { internalAgentAnswer } from '../sophia.js';
+import { isApiMode } from '../api.js';
 
 let messages = [];
 
@@ -30,23 +31,23 @@ function thinkingHTML() {
 
 export default {
   render() {
-    if (!messages.length) messages = [{ sender: 'ai', text: t('int.greeting'), ts: Date.now() }];
+    if (!messages.length || (messages.length === 1 && messages[0].greeting)) messages = [{ sender: 'ai', greeting: true, text: t('int.greeting'), ts: Date.now() }];
     return `
-      ${sectionHead(t('int.title'), t('int.sub'), badge('GPT Manager', 'gold', 'cpu'))}
+      ${sectionHead(t('int.title'), t('int.sub'), badge(isApiMode() ? t('int.localBadge') : t('int.demoBadge'), 'gold', 'cpu'))}
       <div class="internal-wrap">
         <div class="card internal-chat">
           <div class="internal-hero">
             <span class="internal-hero-ic float">${icon('cpu', 24)}</span>
             <div class="flex-1"><b>${t('int.title')} — MeAtende AI</b><small>${t('int.sub')}</small></div>
-            <span class="pulse-live">${t('c.online')}</span>
+            <span class="mode-badge">${isApiMode() ? t('app.sandbox') : t('app.demo')}</span>
           </div>
           <div class="internal-msgs" id="int-msgs">${messages.map(msgHTML).join('')}</div>
           <div class="internal-suggest">
             ${['int.q1', 'int.q2', 'int.q3', 'int.q4', 'int.q5', 'int.q6'].map(k => `<button class="chip chip-sm" data-q="${k}">${icon('sparkles', 11)} ${t(k)}</button>`).join('')}
           </div>
           <form class="internal-composer" id="int-form">
-            <input class="input flex-1" id="int-input" placeholder="${t('int.placeholder')}" autocomplete="off">
-            <button type="submit" class="wa-send">${icon('send', 18)}</button>
+            <input class="input flex-1" id="int-input" placeholder="${esc(t('int.placeholder'))}" autocomplete="off" aria-label="${esc(t('int.placeholder'))}">
+            <button type="submit" class="wa-send" aria-label="${esc(t('c.send'))}">${icon('send', 18)}</button>
           </form>
         </div>
       </div>`;
