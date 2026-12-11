@@ -1,9 +1,3 @@
-# DevFeraBoy Projects
-
-Hi! I'm **Edgo Alves Monteiro**, a web developer in training from Sergipe, Brazil (native Portuguese speaker). I'm studying Systems Analysis and Development (ADS) at UNINTER and building practical web tools under the **DevFeraBoy** brand.
-
-🌐 Website: [devferaboy.vercel.app](https://devferaboy.vercel.app/) · 💼 LinkedIn: [linkedin.com/in/edgo820](https://www.linkedin.com/in/edgo820)
-
 ## Featured projects
 
 ### 🖥️ Central do Pc — Windows maintenance panel
