@@ -1,0 +1,46 @@
+# CI do MeAtende AI para a RAIZ do repositório meus-portfolios.
+# Como usar: copie este arquivo para .github/workflows/meatende-ai-ci.yml
+# na raiz do meus-portfolios (o projeto fica em MeAtende-AI/).
+# Ver docs/ci-meus-portfolios.md.
+name: MeAtende AI CI
+
+on:
+  push:
+    paths:
+      - "MeAtende-AI/**"
+      - ".github/workflows/meatende-ai-ci.yml"
+  pull_request:
+    paths:
+      - "MeAtende-AI/**"
+      - ".github/workflows/meatende-ai-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: MeAtende-AI
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            MeAtende-AI/package-lock.json
+            MeAtende-AI/server/package-lock.json
+      - name: Build standalone confere com o MeAtendeAI.html commitado
+        run: |
+          npm ci
+          npm run build
+          npm run test:frontend
+          git diff --exit-code -- MeAtendeAI.html
+      - name: Testes do backend
+        working-directory: MeAtende-AI/server
+        run: |
+          npm ci
+          npx prisma generate
+          npm test
