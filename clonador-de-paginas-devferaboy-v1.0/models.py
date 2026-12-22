@@ -17,7 +17,7 @@ class CloneOptions:
     sanitize_dom: bool = True             # remove banners de cookies, fecha menus, congela animações
     optimize_css: bool = False            # remove regras CSS não usadas (coverage 1440px + 390px)
     iframe_placeholders: bool = True      # substitui iframes externos por cards locais (thumb do YouTube)
-    save_reference: bool = True           # salva PNG full-page + PDF de referência no .zip
+    save_reference: bool = True           # salva captura integral JPEG no ZIP + PDF de referência fora do pacote
     validate_clone: bool = True           # valida o clone offline (referências, console, visual) e gera validacao.json
     max_pages: int = 1                    # 1 = página única; até 15 páginas internas
     same_path_only: bool = False          # restringe crawler ao caminho inicial

@@ -6,7 +6,7 @@ Responsável por:
 - Preparação de lazy-load e higiene de DOM (cookies/overlays, menus abertos no scroll,
   saída de :hover/focus, animações levadas ao estado final).
 - Reuso das respostas já baixadas pelo navegador (CSS/imagens/fontes).
-- PNG full-page (até 16000px) + PDF de referência com estilos de tela.
+- Captura integral JPEG (até 16000px) + PDF de referência com estilos de tela.
 - Coleta de CSS Rule Usage (CDP) em 1440px e 390px para otimização segura.
 """
 
@@ -485,16 +485,18 @@ def capture_with_browser_sync(
                     if opts.save_reference:
                         try:
                             h = page.evaluate("Math.min(document.documentElement.scrollHeight || 0, document.body.scrollHeight || 0)")
+                            # JPEG: PNG full-page de página longa passava de
+                            # 100 MB e inchava o ZIP; JPEG q72 fica em poucos MB.
                             if h and h <= 16000:
-                                fullpage_shot = page.screenshot(type="png", full_page=True)
+                                fullpage_shot = page.screenshot(type="jpeg", quality=72, full_page=True)
                             else:
                                 fullpage_shot = page.screenshot(
-                                    type="png",
+                                    type="jpeg", quality=72,
                                     clip={"x": 0, "y": 0, "width": opts.viewport_width, "height": 16000},
                                 )
-                                log("Página muito longa: PNG full-page limitado aos primeiros 16.000px.", "warn")
+                                log("Página muito longa: captura integral limitada aos primeiros 16.000px.", "warn")
                         except Exception as exc:
-                            log(f"Não foi possível gerar PNG full-page: {str(exc)[:80]}", "warn")
+                            log(f"Não foi possível gerar a captura integral: {str(exc)[:80]}", "warn")
                         try:
                             page.emulate_media(media="screen")
                             pdf_bytes = page.pdf(

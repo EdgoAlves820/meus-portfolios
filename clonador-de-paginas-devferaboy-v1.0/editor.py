@@ -240,9 +240,10 @@ def rebuild_package(site_dir: Path, job_dir: Path) -> list[dict]:
                 rel = f.relative_to(site_dir).as_posix()
                 zf.write(f, arcname=rel)
                 entries.append({"path": rel, "size": f.stat().st_size})
+        # Mesma regra do cloner: só a captura integral JPEG entra no ZIP;
+        # o PDF de referência fica fora do pacote (baixável na interface).
         for extra_name, src in (
-            ("referencia-fullpage.png", job_dir / "fullpage.png"),
-            ("referencia.pdf", job_dir / "referencia.pdf"),
+            ("referencia-fullpage.jpg", job_dir / "fullpage.jpg"),
         ):
             if src.exists():
                 zf.write(src, arcname=extra_name)

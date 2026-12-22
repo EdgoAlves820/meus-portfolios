@@ -24,6 +24,13 @@ if %PORT% GTR 65535 goto bad_port
 set "VENV_DIR=%~dp0.venv"
 set "VENV_PY=%VENV_DIR%\Scripts\python.exe"
 if not defined HOST set "HOST=127.0.0.1"
+rem Nao expor na rede sem chave de API
+set "HOST_LOCAL="
+if /i "%HOST%"=="127.0.0.1" set "HOST_LOCAL=1"
+if /i "%HOST%"=="localhost" set "HOST_LOCAL=1"
+if "%HOST%"=="::1" set "HOST_LOCAL=1"
+echo %HOST%| findstr /b /c:"127." >nul && set "HOST_LOCAL=1"
+if not defined HOST_LOCAL if not defined CLONEAGENT_API_KEY goto host_sem_chave
 set "APP_URL=http://localhost:%PORT%"
 
 echo ============================================================
@@ -87,7 +94,7 @@ if not errorlevel 1 (
     start "CloneAgentAutoOpen" /min cmd /c "timeout /t 3 /nobreak >nul & rundll32 url.dll,FileProtocolHandler %APP_URL%"
 )
 
-rem Para rede local: set HOST=0.0.0.0 e defina CLONEAGENT_API_KEY antes de rodar
+rem Para rede local: set HOST=0.0.0.0, defina CLONEAGENT_API_KEY e CLONEAGENT_ALLOWED_HOSTS antes de rodar
 "%VENV_PY%" -m uvicorn app:app --host %HOST% --port %PORT%
 if errorlevel 1 goto server_error
 
@@ -95,6 +102,12 @@ echo.
 echo Servidor encerrado.
 pause
 exit /b 0
+
+:host_sem_chave
+echo [ERRO] HOST=%HOST% expoe o Clonador fora deste computador, mas CLONEAGENT_API_KEY nao foi definida.
+echo Defina CLONEAGENT_API_KEY ^(e CLONEAGENT_ALLOWED_HOSTS^) ou use HOST=127.0.0.1.
+pause
+exit /b 1
 
 :bad_port
 echo [ERRO] PORT fora do intervalo 1-65535: "%PORT%".

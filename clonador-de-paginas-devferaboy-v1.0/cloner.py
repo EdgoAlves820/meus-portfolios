@@ -101,7 +101,7 @@ async def _build_package(
     if first.viewport_shot:
         await asyncio.to_thread((job_dir / "thumbnail.jpg").write_bytes, first.viewport_shot)
     if first.fullpage_shot:
-        await asyncio.to_thread((job_dir / "fullpage.png").write_bytes, first.fullpage_shot)
+        await asyncio.to_thread((job_dir / "fullpage.jpg").write_bytes, first.fullpage_shot)
     if first.pdf_bytes:
         await asyncio.to_thread((job_dir / "referencia.pdf").write_bytes, first.pdf_bytes)
 
@@ -269,7 +269,7 @@ async def _build_package(
         + "\n## Como usar\n\n"
         "1. Extraia todo o conteúdo do `.zip` mantendo a estrutura de pastas.\n"
         "2. Abra `index.html` direto no navegador, ou sirva a pasta com `python -m http.server 8080`.\n"
-        "3. Quando incluídos, `referencia-fullpage.png` e `referencia.pdf` mostram a página original para comparação.\n\n"
+        "3. Quando incluída, `referencia-fullpage.jpg` mostra a página original para comparação (o PDF de referência fica disponível para baixar na interface, fora do ZIP, para o pacote não ficar gigante).\n\n"
         "## Observações importantes\n\n"
         "- Este é um clone **front-end estático**: login real, busca com banco de dados, carrinho e APIs privadas não são copiados.\n"
         "- Embeds externos (YouTube, Maps, widgets) viram cartões com link para o original.\n"
@@ -293,9 +293,11 @@ async def _build_package(
                     rel = f.relative_to(site_dir).as_posix()
                     zf.write(f, arcname=rel)
                     entries.append({"path": rel, "size": f.stat().st_size})
+            # Só a captura integral (JPEG leve) entra no ZIP. O PDF de
+            # referência pode passar de dezenas de MB em páginas longas;
+            # ele continua baixável pela interface (/pdf), fora do pacote.
             for extra_name, src in (
-                ("referencia-fullpage.png", job_dir / "fullpage.png"),
-                ("referencia.pdf", job_dir / "referencia.pdf"),
+                ("referencia-fullpage.jpg", job_dir / "fullpage.jpg"),
             ):
                 if src.exists():
                     zf.write(src, arcname=extra_name)

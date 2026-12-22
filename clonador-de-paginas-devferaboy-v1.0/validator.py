@@ -433,6 +433,37 @@ async ({a, b}) => {
 """
 
 
+
+_SETTLE_JS = """
+async () => {
+  // Congela animações/transições no estado final (igual à captura do
+  // original) para a comparação não punir reveal/animação em andamento.
+  const st = document.createElement('style');
+  st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}';
+  document.head.appendChild(st);
+  try { await document.fonts.ready; } catch (e) {}
+  // Rola a página inteira para disparar reveals/lazy e volta ao topo.
+  const h = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+  const step = Math.max(400, window.innerHeight);
+  for (let y = 0; y < h; y += step) {
+    window.scrollTo(0, y);
+    await new Promise(r => setTimeout(r, 60));
+  }
+  window.scrollTo(0, 0);
+  await new Promise(r => setTimeout(r, 250));
+  // Espera imagens da viewport terminarem (com teto).
+  const imgs = [...document.images].filter(i => !i.complete);
+  if (imgs.length) {
+    await Promise.race([
+      Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; }))),
+      new Promise(r => setTimeout(r, 1500)),
+    ]);
+  }
+  window.scrollTo(0, 0);
+}
+"""
+
+
 def _browser_validation(
     site_dir: Path,
     page_files: list[str],
@@ -510,7 +541,7 @@ def _browser_validation(
                             "detalhe": "Página do clone não encontrada para abrir no navegador.",
                         })
                         continue
-                    context = browser.new_context(viewport=viewport, device_scale_factor=1)
+                    context = browser.new_context(viewport=viewport, device_scale_factor=1, reduced_motion="reduce")
                     page = context.new_page()
 
                     def on_console(msg, _label=label):
@@ -556,7 +587,16 @@ def _browser_validation(
                         remaining_ms = max(1500, int((deadline - time.monotonic()) * 1000))
                         page.goto(target.resolve().as_uri(), wait_until="load",
                                   timeout=min(10000, remaining_ms))
-                        page.wait_for_timeout(600)
+                        if shot_key:
+                            # Medição justa: mesmo estado final do original
+                            # (animações congeladas, reveals disparados,
+                            # fontes/imagens assentadas) antes do screenshot.
+                            try:
+                                page.evaluate(_SETTLE_JS)
+                            except Exception:
+                                page.wait_for_timeout(600)
+                        else:
+                            page.wait_for_timeout(600)
                         browser_info["paginas_verificadas"].append(label)
                         if shot_key:
                             try:

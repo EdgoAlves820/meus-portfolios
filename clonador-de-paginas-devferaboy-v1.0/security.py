@@ -31,13 +31,45 @@ class CloneCancelled(Exception):
     """Operação cancelada pelo usuário."""
 
 
+class HttpStatusError(ValueError):
+    """HTTP >= 400 com status e Retry-After (para backoff em 429/503)."""
+
+    def __init__(self, status: int, retry_after: float | None = None):
+        super().__init__(f"HTTP {status}")
+        self.status = status
+        self.retry_after = retry_after
+
+
+def parse_retry_after(value: str | None) -> float | None:
+    """Retry-After em segundos ou data HTTP; None se ausente/inválido."""
+    if not value:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return float(value)
+    try:
+        from email.utils import parsedate_to_datetime
+        from datetime import datetime, timezone
+        dt = parsedate_to_datetime(value)
+        if dt is not None:
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return max(0.0, (dt - datetime.now(timezone.utc)).total_seconds())
+    except Exception:
+        pass
+    return None
+
+
 def is_private_ip(ip_str: str) -> bool:
     try:
         ip = ipaddress.ip_address(ip_str)
     except ValueError:
         return True
+    # not is_global cobre também faixas que is_private NÃO marca, como
+    # CGNAT 100.64.0.0/10 (inclui 100.100.100.200, metadados de nuvem).
     return (
-        ip.is_private
+        not ip.is_global
+        or ip.is_private
         or ip.is_loopback
         or ip.is_link_local
         or ip.is_multicast
@@ -214,7 +246,10 @@ async def pinned_get(
                 continue
 
             if resp.status_code >= 400:
-                raise ValueError(f"HTTP {resp.status_code}")
+                raise HttpStatusError(
+                    resp.status_code,
+                    parse_retry_after(resp.headers.get("retry-after")),
+                )
 
             ctype = resp.headers.get("content-type", "")
             clen = resp.headers.get("content-length")

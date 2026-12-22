@@ -14,7 +14,7 @@
   <img src="docs/social-preview.png" alt="Clonador de Páginas — DevFeraBoy" width="900">
 </p>
 
-**Versão 1.0** — cole uma URL, ou capture a aba que você já está vendo, e receba o front-end inteiro pronto para rodar sem internet: HTML, CSS, JavaScript, imagens e fontes, com os links reescritos para arquivos locais.
+**Versão 1.0.3** — interface em Português, English e Español (seletor no topo da página). — cole uma URL, ou capture a aba que você já está vendo, e receba o front-end inteiro pronto para rodar sem internet: HTML, CSS, JavaScript, imagens e fontes, com os links reescritos para arquivos locais.
 
 > **Para usar sem instalar Python:** baixe o pacote da versão mais recente em **Releases** (quando publicado), extraia a pasta completa e abra `DevFeraBoy.exe`. Para rodar pelo código-fonte, veja [Como rodar](#como-rodar).
 
@@ -79,6 +79,17 @@ python -m unittest discover -s tests -v
 ```
 
 Os testes também rodam no GitHub Actions (Windows e Linux, Python 3.11 e 3.12), incluindo a integração com Chromium real.
+
+## Segurança e rede local
+
+Por padrão o painel escuta só em `127.0.0.1` e aceita apenas os hosts `localhost`, `127.0.0.1` e `::1` (proteção contra DNS rebinding, que poderia vazar o token da extensão). Para acessar de outro aparelho da sua rede:
+
+```bash
+HOST=0.0.0.0 CLONEAGENT_API_KEY="uma-chave-forte" CLONEAGENT_ALLOWED_HOSTS="192.168.0.10,meu-pc.local" ./start.sh
+```
+
+- `CLONEAGENT_API_KEY` é **obrigatória** com `HOST` fora do loopback — sem ela o servidor se recusa a iniciar.
+- `CLONEAGENT_ALLOWED_HOSTS` lista (separados por vírgula) os hosts/IPs pelos quais você acessa o painel; requisições com outro `Host` recebem 403.
 
 ## Licença
 

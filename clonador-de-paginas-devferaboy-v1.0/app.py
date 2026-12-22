@@ -5,6 +5,7 @@ CloneAgent 2.0 — Servidor FastAPI (API, UI, extensão do navegador e preview d
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import mimetypes
 import os
@@ -32,9 +33,10 @@ from cloner import (
     run_import,
     validate_public_url,
 )
+from i18n import normalize_lang, translate_message
 from security import RateLimiter, get_or_create_token
 
-VERSION = "1.0.0"
+VERSION = "1.0.3"
 APP_ID = "devferaboy-clonador"
 
 for _mime, _ext in [
@@ -65,6 +67,95 @@ IMPORT_TOKEN = get_or_create_token(JOBS_DIR / ".import_token")
 API_KEY = os.environ.get("CLONEAGENT_API_KEY", "").strip()
 rate_limiter = RateLimiter(max_requests=12, window_seconds=600)
 
+# --- Proteção contra DNS rebinding (validação do header Host) ---
+# Sem isso, um site malicioso cujo DNS resolve para 127.0.0.1 poderia ler
+# /api/config (com o import_token) como se fosse a própria origem.
+_DEFAULT_ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1", "testserver"}
+
+
+def _normalize_host(value: str) -> str:
+    host = (value or "").strip().lower()
+    if host.startswith("[") and "]" in host:  # IPv6: [::1]:8000
+        return host[1:host.index("]")]
+    if host.count(":") == 1:  # host:porta
+        host = host.rsplit(":", 1)[0]
+    return host.rstrip(".")
+
+
+def _allowed_hosts() -> set[str]:
+    hosts = set(_DEFAULT_ALLOWED_HOSTS)
+    for item in os.environ.get("CLONEAGENT_ALLOWED_HOSTS", "").split(","):
+        item = _normalize_host(item)
+        if item:
+            hosts.add(item)
+    # HOST específico (ex.: IP da LAN) implica intenção de servir nele.
+    bind_host = _normalize_host(os.environ.get("HOST", ""))
+    if bind_host and bind_host not in ("0.0.0.0", "::"):
+        hosts.add(bind_host)
+    return hosts
+
+
+ALLOWED_HOSTS = _allowed_hosts()
+
+
+def _host_allowed(host_header: str, allowed: set[str] | None = None) -> bool:
+    host = _normalize_host(host_header)
+    if not host:
+        return False
+    for entry in (ALLOWED_HOSTS if allowed is None else allowed):
+        if entry.startswith("*.") and host.endswith(entry[1:]) and host != entry[2:]:
+            return True
+        if host == entry:
+            return True
+    return False
+
+
+def _is_loopback_host(host: str) -> bool:
+    host = _normalize_host(host)
+    if host in ("localhost",):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def validate_bind_config(host: str, api_key: str) -> None:
+    """Recusa expor o painel na rede sem chave de API."""
+    if not _is_loopback_host(host) and not (api_key or "").strip():
+        raise RuntimeError(
+            f"HOST={host!r} expõe o Clonador de Páginas fora deste computador, "
+            "mas CLONEAGENT_API_KEY não foi definida. Defina uma chave forte em "
+            "CLONEAGENT_API_KEY (e os hosts em CLONEAGENT_ALLOWED_HOSTS) ou "
+            "use HOST=127.0.0.1 para rodar só localmente."
+        )
+
+
+# Falha já na importação: uvicorn/launcher/scripts passam HOST pelo ambiente.
+validate_bind_config(os.environ.get("HOST", "127.0.0.1"), API_KEY)
+
+# Referências fortes às tarefas em segundo plano (sem isso o GC pode
+# descartar um clone no meio do caminho).
+BACKGROUND_TASKS: set[asyncio.Task] = set()
+
+
+def _spawn(coro) -> asyncio.Task:
+    task = asyncio.create_task(coro)
+    BACKGROUND_TASKS.add(task)
+    task.add_done_callback(BACKGROUND_TASKS.discard)
+    return task
+
+
+# Uma trava por job: editar e tentar de novo não mexem no mesmo clone juntos.
+JOB_LOCKS: dict[str, asyncio.Lock] = {}
+
+
+def _job_lock(job_id: str) -> asyncio.Lock:
+    lock = JOB_LOCKS.get(job_id)
+    if lock is None:
+        lock = JOB_LOCKS[job_id] = asyncio.Lock()
+    return lock
+
 
 @dataclass
 class Job:
@@ -80,9 +171,13 @@ class Job:
     log_seq: int = 0
     result: Optional[dict] = None
     error: Optional[str] = None
+    lang: str = "pt"
     cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
 
     def log(self, message: str, level: str = "info"):
+        # Logs/fases/resultado ficam canônicos em português: a interface
+        # traduz na tela (static/i18n.js), então trocar de idioma depois do
+        # clone retraduz tudo que já está exibido.
         self.log_seq += 1
         self.logs.append({
             "seq": self.log_seq,
@@ -180,6 +275,9 @@ def cleanup_old_jobs():
     for jid, job in list(JOBS.items()):
         if now - job.created_at > JOB_TTL_SECONDS and job.status != "running":
             JOBS.pop(jid, None)
+            lock = JOB_LOCKS.get(jid)
+            if lock is not None and not lock.locked():
+                JOB_LOCKS.pop(jid, None)
             shutil.rmtree(JOBS_DIR / jid, ignore_errors=True)
 
 
@@ -194,8 +292,9 @@ async def _sweeper_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate_bind_config(os.environ.get("HOST", "127.0.0.1"), API_KEY)
     await asyncio.to_thread(_load_persisted_jobs)
-    task = asyncio.create_task(_sweeper_loop())
+    task = _spawn(_sweeper_loop())
     yield
     task.cancel()
 
@@ -234,6 +333,14 @@ app.add_middleware(SelectiveGZipMiddleware)
 
 @app.middleware("http")
 async def import_cors_and_security(request: Request, call_next):
+    # Anti DNS-rebinding: Host fora da lista permitida não recebe nada
+    # (em especial o import_token de /api/config).
+    if not _host_allowed(request.headers.get("host", "")):
+        return JSONResponse(
+            {"detail": "Host não permitido. Acesse pelo endereço local ou "
+                       "adicione o host em CLONEAGENT_ALLOWED_HOSTS."},
+            status_code=403,
+        )
     # CORS liberado APENAS para /api/import (que exige X-CloneAgent-Token)
     if request.url.path == "/api/import":
         if request.method == "OPTIONS":
@@ -299,6 +406,7 @@ class CloneRequest(BaseModel):
     max_pages: int = Field(1, ge=1, le=15)
     same_path_only: bool = False
     output_format: str = "zip"
+    lang: str = "pt"
 
     def to_options(self) -> CloneOptions:
         mode = self.js_mode
@@ -333,6 +441,7 @@ class ImportRequest(BaseModel):
     iframe_placeholders: bool = True
     validate_clone: bool = True
     output_format: str = "zip"
+    lang: str = "pt"
 
 
 async def _execute_job(job: Job, opts: CloneOptions, import_req: Optional[ImportRequest] = None):
@@ -405,17 +514,17 @@ async def start_clone(req: CloneRequest, request: Request):
     try:
         normalized_url = await asyncio.to_thread(validate_public_url, req.url)
     except CloneError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=translate_message(str(exc), normalize_lang(getattr(req, "lang", "pt"))))
 
     opts = req.to_options()
     job_id = uuid.uuid4().hex[:12]
-    job = Job(id=job_id, url=normalized_url)
+    job = Job(id=job_id, url=normalized_url, lang=normalize_lang(req.lang))
     JOBS[job_id] = job
     job.log(f"URL validada: {normalized_url}", "info")
     if opts.max_pages > 1:
         job.log(f"Modo multi-página ativo: até {opts.max_pages} páginas internas (nav-first).", "info")
 
-    asyncio.create_task(_execute_job(job, opts))
+    _spawn(_execute_job(job, opts))
     return {"job_id": job_id}
 
 
@@ -428,7 +537,7 @@ async def import_from_extension(req: ImportRequest, request: Request):
     try:
         normalized_url = await asyncio.to_thread(validate_public_url, req.url)
     except CloneError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=translate_message(str(exc), normalize_lang(getattr(req, "lang", "pt"))))
 
     opts = CloneOptions(
         render_js=False,
@@ -445,10 +554,10 @@ async def import_from_extension(req: ImportRequest, request: Request):
     )
     req.url = normalized_url
     job_id = uuid.uuid4().hex[:12]
-    job = Job(id=job_id, url=normalized_url)
+    job = Job(id=job_id, url=normalized_url, lang=normalize_lang(req.lang))
     JOBS[job_id] = job
     job.log("Captura recebida da aba do navegador (extensão ou bookmarklet).", "info")
-    asyncio.create_task(_execute_job(job, opts, import_req=req))
+    _spawn(_execute_job(job, opts, import_req=req))
     return {"job_id": job_id, "open_url": f"/?job={job_id}"}
 
 
@@ -572,9 +681,17 @@ async def download_wordpress(job_id: str):
     )
 
 
+class Replacement(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    from_: str = Field(..., alias="from", min_length=1, max_length=2000)
+    to: str = Field(..., max_length=2000)
+
+
 class EditRequest(BaseModel):
-    text_replacements: list[dict] = []
-    link_replacements: list[dict] = []
+    # Limites alinhados ao editor.py (MAX_PAIRS=100, textos de até 2000).
+    text_replacements: list[Replacement] = Field(default_factory=list, max_length=100)
+    link_replacements: list[Replacement] = Field(default_factory=list, max_length=100)
 
 
 @app.post("/api/jobs/{job_id}/edit")
@@ -592,16 +709,20 @@ async def edit_clone(job_id: str, req: EditRequest):
     if not site_dir.is_dir():
         raise HTTPException(status_code=404, detail="Pasta do clone não encontrada.")
 
+    text_pairs = [r.model_dump(by_alias=True) for r in req.text_replacements]
+    link_pairs = [r.model_dump(by_alias=True) for r in req.link_replacements]
+
     def _run() -> dict:
-        report = apply_edits(site_dir, req.text_replacements, req.link_replacements)
+        report = apply_edits(site_dir, text_pairs, link_pairs)
         if report["files_changed"]:
             rebuild_package(site_dir, job_dir)
         return report
 
     try:
-        report = await asyncio.to_thread(_run)
+        async with _job_lock(job_id):
+            report = await asyncio.to_thread(_run)
     except EditError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=translate_message(str(exc), normalize_lang(getattr(req, "lang", "pt"))))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Falha ao aplicar edições: {exc}")
     return JSONResponse(report)
@@ -615,7 +736,7 @@ async def retry_failed(job_id: str):
     atualiza as estatísticas do job. Passa pelo mesmo middleware de chave
     dos demais endpoints /api/.
     """
-    from retry_failed import RetryError, retry_failed_assets
+    from retry_failed import RetryError
 
     job, job_dir = _job_paths(job_id)
     if job.status != "done" or not job.result:
@@ -633,6 +754,20 @@ async def retry_failed(job_id: str):
         )
 
     job.log(f"Tentando de novo {len(failed_assets)} recurso(s) que falharam...", "info")
+    try:
+        async with _job_lock(job_id):
+            return await _retry_failed_locked(job, job_dir, site_dir, stats, failed_assets)
+    except RetryError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Falha ao tentar de novo: {exc}")
+
+
+async def _retry_failed_locked(job, job_dir, site_dir, stats, failed_assets):
+    from retry_failed import retry_failed_assets
+
     try:
         report = await retry_failed_assets(
             site_dir,
@@ -718,10 +853,14 @@ async def thumbnail(job_id: str):
 @app.get("/api/jobs/{job_id}/fullpage")
 async def fullpage(job_id: str):
     _, job_dir = _job_paths(job_id)
-    fp = job_dir / "fullpage.png"
+    fp = job_dir / "fullpage.jpg"
+    media = "image/jpeg"
+    if not fp.exists():  # jobs antigos (v1.0.x) gravavam PNG
+        fp = job_dir / "fullpage.png"
+        media = "image/png"
     if not fp.exists():
-        raise HTTPException(status_code=404, detail="PNG full-page não disponível.")
-    return FileResponse(fp, media_type="image/png", headers={"Cache-Control": "no-store"})
+        raise HTTPException(status_code=404, detail="Captura integral não disponível.")
+    return FileResponse(fp, media_type=media, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/jobs/{job_id}/pdf")
@@ -780,6 +919,10 @@ async def serve_clone(job_id: str, file_path: str = ""):
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
         "Access-Control-Allow-Origin": "*",
+        "Referrer-Policy": "no-referrer",
+        # Sandbox em TODOS os arquivos do clone: um SVG malicioso aberto
+        # direto não pode executar script na origem da API.
+        "Content-Security-Policy": "sandbox",
     }
     if suffix in (".html", ".htm"):
         # Sandbox via header HTTP NÃO pode ser removido por scripts dentro do iframe.
@@ -790,7 +933,6 @@ async def serve_clone(job_id: str, file_path: str = ""):
         headers["Content-Security-Policy"] = (
             "sandbox allow-same-origin" if js_mode == "none" else "sandbox allow-scripts"
         )
-        headers["Referrer-Policy"] = "no-referrer"
 
     return FileResponse(target, media_type=media_types.get(suffix), headers=headers)
 

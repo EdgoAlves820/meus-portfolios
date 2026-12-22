@@ -3,7 +3,7 @@
 > **Qualquer página. Sua, offline, em segundos.**  
 > Cole a URL — ou capture a aba que você já está vendo — e receba o front-end inteiro pronto para rodar sem internet: HTML, CSS, JavaScript, imagens e fontes, com todos os links reescritos. Baixe em **ZIP estruturado** (com `README.md` + `LICENSE`) ou em **um único `.html`** com tudo embutido.
 
-Motor: `FastAPI` · `Playwright (Chromium real)` · `BeautifulSoup + SoupSieve` · Interface: `HTML5` · `CSS3` · `Vanilla JS puro (zero CDNs)` · Licença `MIT` · **v1.0**
+Motor: `FastAPI` · `Playwright (Chromium real)` · `BeautifulSoup + SoupSieve` · Interface: `HTML5` · `CSS3` · `Vanilla JS puro (zero CDNs)` · Licença `MIT` · **v1.0.3**
 
 ---
 
@@ -121,8 +121,7 @@ paginas/                    # páginas internas (quando mini-site > 1)
   docs-Web-HTML-4c1b79.html # referenciam ../assets/ e ../index.html
 assets/
   css/  img/  fonts/  js/ (conforme modo JS)  media/ (opcional)
-referencia-fullpage.png     # captura integral até 16.000px (opcional)
-referencia.pdf              # PDF com estilos de tela (opcional)
+referencia-fullpage.jpg     # captura integral JPEG até 16.000px (opcional; o PDF de referência fica fora do ZIP e é baixável na interface)
 validacao.json              # relatório do validador automático (nota, problemas, visual)
 README.md                   # metadados da captura, páginas e instruções de uso
 LICENSE                     # MIT da ferramenta + aviso sobre conteúdos de terceiros
@@ -273,7 +272,7 @@ Para páginas com **login, CAPTCHA, Cloudflare ou anti-bot**, quem renderiza é 
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ cloner.py (orquestrador)                                                     │
 │  ├─ capture.py     Chromium sync em thread · 1..N páginas · CDP usage        │
-│  │                 higiene DOM · PNG full-page · PDF · cache respostas       │
+│  │                 higiene DOM · captura integral JPEG · PDF · cache respostas       │
 │  ├─ assets.py      downloads paralelos · semáforo por host · retry           │
 │  │                 IP pinning (security.py) · rewrite @import / url()        │
 │  ├─ cssopt.py      poda híbrida CDP + SoupSieve (DOM oculto incluído)        │
@@ -283,7 +282,7 @@ Para páginas com **login, CAPTCHA, Cloudflare ou anti-bot**, quem renderiza é 
 │  └─ validator.py   validação offline pós-clone (estática + Chromium + visual)│
 └───────────────────────────────────┬──────────────────────────────────────────┘
                                     ▼
-             clone.zip (index.html · paginas/ · assets/ · validacao.json · PNG · PDF · README · LICENSE)
+             clone.zip (index.html · paginas/ · assets/ · validacao.json · captura JPEG · README · LICENSE)
              ou <slug>-unico.html (tudo embutido em data: URIs)
 ```
 
@@ -384,7 +383,7 @@ O workflow `.github/workflows/tests.yml` roda a suíte completa (incluindo integ
 ### Limites operacionais
 
 - Até **25 MB** por asset, **220 MB** totais de assets e **2.000** assets por job; HTML importado até **25 MB**.
-- PNG full-page limitado a **16.000 px** de altura; jobs expiram após **3 horas** (sweeper a cada 15 min).
+- Captura integral em **JPEG** limitada a **16.000 px** de altura (o PDF de referência não entra no ZIP, para o pacote não ficar gigante); jobs expiram após **3 horas** (sweeper a cada 15 min).
 - O clone é **front-end estático**: login real, carrinho, busca com banco de dados e APIs privadas não são copiados.
 
 ### Performance e Web Vitals (v2.2.1)

@@ -19,7 +19,7 @@ import httpx
 
 from cssopt import ensure_font_display_swap, prune_stylesheet
 from models import CloneOptions, CloneStats
-from security import CloneCancelled, CloneError, is_safe_remote_url, pinned_get, tls_verify_enabled
+from security import CloneCancelled, CloneError, HttpStatusError, is_safe_remote_url, pinned_get, tls_verify_enabled
 
 MAX_FILE_BYTES = 25 * 1024 * 1024       # 25 MB por arquivo
 MAX_TOTAL_BYTES = 220 * 1024 * 1024     # 220 MB por clone
@@ -208,6 +208,8 @@ class AssetManager:
         self.css_pruned_count = 0
         self.sem = asyncio.Semaphore(12)
         self.host_sems: dict[str, asyncio.Semaphore] = {}
+        self.host_cooldown: dict[str, float] = {}
+        self._content_hashes: dict[str, str] = {}
         self.discovered = 0
         self.completed = 0
         self._lock = asyncio.Lock()
@@ -491,6 +493,15 @@ class AssetManager:
             return None
         if category in ("js", "css"):
             data = strip_sourcemaps(data)
+        if category != "css" and len(data) >= 1024:
+            # Mesmo conteúdo em URLs diferentes (ex.: logo repetida) entra uma
+            # vez só no pacote; as demais referências apontam para o mesmo arquivo.
+            digest = hashlib.sha256(data).hexdigest()
+            existing = self._content_hashes.get(digest)
+            if existing:
+                self.cache[abs_url] = existing
+                self._tick()
+                return existing
         if self._reserved_bytes + len(data) > MAX_TOTAL_BYTES and self._reserved_bytes > 0:
             self.warn(f"Limite total atingido; ignorado: {abs_url[:90]}")
             self._record_failure(abs_url, raw_url, base_url, kind, "limite total de tamanho do clone atingido")
@@ -555,6 +566,8 @@ class AssetManager:
             self._tick()
             return None
 
+        if category != "css" and len(data) >= 1024:
+            self._content_hashes[hashlib.sha256(data).hexdigest()] = rel_path
         self._bump_stat(category, len(data))
         self.cache[abs_url] = rel_path
         self._tick()
@@ -569,9 +582,16 @@ class AssetManager:
             host_sem = self.host_sems.setdefault(host, asyncio.Semaphore(4))
             async with host_sem:
                 last_exc: Exception = RuntimeError("falha de rede")
-                for attempt in range(3):
+                # 429/503 merecem mais tentativas espaçadas (rate limit de CDN
+                # costuma liberar em segundos); outros erros, 3 tentativas.
+                for attempt in range(5):
                     if self.cancel_event.is_set():
                         raise CloneCancelled()
+                    # Cooldown compartilhado: se outro asset do mesmo host
+                    # tomou 429, todos esperam em vez de martelar o servidor.
+                    wait = self.host_cooldown.get(host, 0.0) - asyncio.get_event_loop().time()
+                    if wait > 0:
+                        await asyncio.sleep(min(wait, 20.0))
                     try:
                         return await pinned_get(
                             self.client,
@@ -581,12 +601,26 @@ class AssetManager:
                             timeout=25.0,
                         )
                     except (CloneCancelled, CloneError):
-                        # Cancelamento e bloqueio anti-SSRF/DNS não melhoram com retry
+                        raise
+                    except HttpStatusError as exc:
+                        last_exc = exc
+                        if exc.status in (429, 503):
+                            delay = exc.retry_after if exc.retry_after is not None else min(2.0 * (2 ** attempt), 16.0)
+                            delay = max(1.0, min(delay, 20.0))
+                            self.host_cooldown[host] = asyncio.get_event_loop().time() + delay
+                            if attempt < 4:
+                                continue  # a espera acontece no topo do loop (cooldown)
+                            raise ValueError(
+                                f"HTTP {exc.status} (limite de requisições do servidor; "
+                                "tentamos de novo com espera — use 'tentar de novo só o que falhou' daqui a pouco)"
+                            ) from exc
+                        if attempt < 2 and exc.status in (408, 500, 502, 504):
+                            await asyncio.sleep(1.0 + attempt * 1.5)
+                            continue
                         raise
                     except ValueError as exc:
-                        msg = str(exc)
                         last_exc = exc
-                        if attempt < 2 and any(code in msg for code in ("HTTP 408", "HTTP 429", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504")):
+                        if attempt < 2 and any(code in str(exc) for code in ("HTTP 408", "HTTP 500", "HTTP 502", "HTTP 504")):
                             await asyncio.sleep(1.0 + attempt * 1.5)
                             continue
                         raise
@@ -594,6 +628,8 @@ class AssetManager:
                         last_exc = exc
                         if attempt < 2:
                             await asyncio.sleep(0.8 + attempt)
+                            continue
+                        raise
                 raise last_exc
 
     async def rewrite_css(self, css_text: str, css_base_url: str, depth: int) -> str:

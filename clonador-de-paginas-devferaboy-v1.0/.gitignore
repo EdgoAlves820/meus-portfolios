@@ -1,0 +1,23 @@
+# Ambiente e caches Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Dados gerados no uso (clones, token da extensão, relatórios)
+jobs/
+DevFeraBoy_Data/
+.import_token
+*.log
+
+# Build do executável
+dist/
+.pyinstaller-work/
+build/*.spec.bak
+
+# Segredos e sistema
+.env
+.token
+.DS_Store
+Thumbs.db
+Desktop.ini

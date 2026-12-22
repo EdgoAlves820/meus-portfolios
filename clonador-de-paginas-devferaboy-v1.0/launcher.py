@@ -139,6 +139,15 @@ def main() -> int:
             print(f"[ERRO] Nenhuma porta livre encontrada entre {port} e {port + 29}.")
             return 1
 
+    host = os.environ.get("HOST", "127.0.0.1")
+    try:
+        from app import validate_bind_config
+
+        validate_bind_config(host, os.environ.get("CLONEAGENT_API_KEY", ""))
+    except RuntimeError as exc:
+        print(f"[ERRO] {exc}")
+        return 1
+
     ensure_chromium(browsers_dir)
 
     import uvicorn
@@ -162,7 +171,7 @@ def main() -> int:
 
     config = uvicorn.Config(
         app,
-        host=os.environ.get("HOST", "127.0.0.1"),
+        host=host,
         port=port,
         log_level="warning",
         access_log=False,
