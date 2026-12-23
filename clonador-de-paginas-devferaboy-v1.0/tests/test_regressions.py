@@ -1,4 +1,4 @@
-"""Regressões importantes corrigidas na v2.4.2 (não podem voltar)."""
+"""Regressões importantes já corrigidas (não podem voltar)."""
 
 import asyncio
 import sys

@@ -14,7 +14,7 @@
   <img src="docs/social-preview.png" alt="Clonador de Páginas — DevFeraBoy" width="900">
 </p>
 
-**Versão 1.0.3** — interface em Português, English e Español (seletor no topo da página). — cole uma URL, ou capture a aba que você já está vendo, e receba o front-end inteiro pronto para rodar sem internet: HTML, CSS, JavaScript, imagens e fontes, com os links reescritos para arquivos locais.
+**Versão 1.0** — interface em Português, English e Español (seletor no topo da página). — cole uma URL, ou capture a aba que você já está vendo, e receba o front-end inteiro pronto para rodar sem internet: HTML, CSS, JavaScript, imagens e fontes, com os links reescritos para arquivos locais.
 
 > **Para usar sem instalar Python:** baixe o pacote da versão mais recente em **Releases** (quando publicado), extraia a pasta completa e abra `DevFeraBoy.exe`. Para rodar pelo código-fonte, veja [Como rodar](#como-rodar).
 
@@ -68,7 +68,7 @@ Num PC Windows com Python instalado, dê dois cliques em **`gerar_exe.bat`**:
 - Limites por clone: até 2.000 arquivos, 25 MB por arquivo, 220 MB no total.
 - Vídeos e mapas incorporados viram cartões com link para o original.
 
-O guia detalhado, com arquitetura, API local, segurança e solução de problemas, está em [`docs/GUIA-COMPLETO.md`](docs/GUIA-COMPLETO.md). O histórico de correções está em [`CORRECOES.md`](CORRECOES.md) e o resumo de versões em [`CHANGELOG.md`](CHANGELOG.md).
+O guia detalhado, com arquitetura, API local, segurança e solução de problemas, está em [`docs/GUIA-COMPLETO.md`](docs/GUIA-COMPLETO.md). O histórico de desenvolvimento está em [`CORRECOES.md`](CORRECOES.md) e o resumo de versões em [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Testes
 

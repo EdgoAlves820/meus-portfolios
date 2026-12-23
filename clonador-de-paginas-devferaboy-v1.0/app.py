@@ -36,7 +36,7 @@ from cloner import (
 from i18n import normalize_lang, translate_message
 from security import RateLimiter, get_or_create_token
 
-VERSION = "1.0.3"
+VERSION = "1.0.0"
 APP_ID = "devferaboy-clonador"
 
 for _mime, _ext in [

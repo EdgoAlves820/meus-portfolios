@@ -1,4 +1,4 @@
-"""Testes da fila de URLs (UI) e do 'tentar de novo só o que falhou' (v2.8)."""
+"""Testes da fila de URLs (UI) e do 'tentar de novo só o que falhou'."""
 
 import asyncio
 import os

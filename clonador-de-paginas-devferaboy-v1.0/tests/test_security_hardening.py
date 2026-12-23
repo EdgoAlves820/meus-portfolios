@@ -1,4 +1,4 @@
-"""Testes das correções de segurança da v1.0.2.
+"""Testes das proteções de segurança.
 
 Cobre: validação de Host (DNS rebinding), CSP em todos os arquivos do
 clone, SSRF em faixas não-globais (CGNAT), recusa de HOST de rede sem

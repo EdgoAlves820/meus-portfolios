@@ -24,13 +24,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertTrue(data["ok"])
-        self.assertEqual(data["version"], "1.0.3")
+        self.assertEqual(data["version"], "1.0.0")
 
     def test_config(self):
         resp = self.client.get("/api/config")
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
-        self.assertEqual(data["version"], "1.0.3")
+        self.assertEqual(data["version"], "1.0.0")
         self.assertIn("import_token", data)
         self.assertIn("api_key_required", data)
 

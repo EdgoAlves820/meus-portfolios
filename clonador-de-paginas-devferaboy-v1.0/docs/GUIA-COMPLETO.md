@@ -3,18 +3,18 @@
 > **Qualquer página. Sua, offline, em segundos.**  
 > Cole a URL — ou capture a aba que você já está vendo — e receba o front-end inteiro pronto para rodar sem internet: HTML, CSS, JavaScript, imagens e fontes, com todos os links reescritos. Baixe em **ZIP estruturado** (com `README.md` + `LICENSE`) ou em **um único `.html`** com tudo embutido.
 
-Motor: `FastAPI` · `Playwright (Chromium real)` · `BeautifulSoup + SoupSieve` · Interface: `HTML5` · `CSS3` · `Vanilla JS puro (zero CDNs)` · Licença `MIT` · **v1.0.3**
+Motor: `FastAPI` · `Playwright (Chromium real)` · `BeautifulSoup + SoupSieve` · Interface: `HTML5` · `CSS3` · `Vanilla JS puro (zero CDNs)` · Licença `MIT` · **v1.0**
 
 ---
 
 ## Sumário
 
 1. [Início rápido](#início-rápido)
-2. [Distribuir como .exe sem Python (v2.4)](#distribuir-como-exe-sem-python-v24)
-3. [Interface e experiência (v2.2)](#interface-e-experiência-v22)
+2. [Distribuir como .exe sem Python](#distribuir-como-exe-sem-python)
+3. [Interface e experiência](#interface-e-experiência)
 4. [Formatos de saída](#formatos-de-saída)
-5. [Exportar para WordPress (v2.6)](#exportar-para-wordpress-v26)
-6. [Editor pós-clone (v2.7)](#editor-pós-clone-v27)
+5. [Exportar para WordPress](#exportar-para-wordpress)
+6. [Editor pós-clone](#editor-pós-clone)
 7. [Modos de JavaScript](#modos-de-javascript)
 8. [Limpeza da captura e Otimizar saída](#limpeza-da-captura-e-otimizar-saída)
 9. [Mini-site (até 10 páginas)](#mini-site-até-10-páginas)
@@ -22,7 +22,7 @@ Motor: `FastAPI` · `Playwright (Chromium real)` · `BeautifulSoup + SoupSieve` 
 11. [Arquitetura](#arquitetura)
 12. [Segurança e exposição em rede](#segurança-e-exposição-em-rede)
 13. [API local](#api-local)
-14. [Validador automático do clone (v2.5)](#validador-automático-do-clone-v25)
+14. [Validador automático do clone](#validador-automático-do-clone)
 15. [Testes e CI](#testes-e-ci)
 16. [Limites honestos, QA e solução de problemas](#limites-honestos-qa-e-solução-de-problemas)
 17. [Licença](#licença)
@@ -63,7 +63,7 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8000
 
 ---
 
-## Distribuir como .exe sem Python (v2.4)
+## Distribuir como .exe sem Python
 
 Quer mandar o Clonador para outras pessoas **sem elas precisarem instalar Python, pip ou Chromium**? O projeto inclui um empacotador completo baseado em **PyInstaller**:
 
@@ -95,7 +95,7 @@ Também dá para rodar pelo terminal: `.venv\Scripts\python.exe build_exe.py --m
 
 ---
 
-## Interface e experiência (v2.2)
+## Interface e experiência
 
 Interface **DevFeraBoy · Clonador de Páginas**, em HTML5 + CSS3 + Vanilla JS puro, sem nenhuma fonte, script ou CDN externo:
 
@@ -142,7 +142,7 @@ Gerado pelo módulo `singlefile.py` sob demanda (`GET /api/jobs/{id}/single`):
 ---
 
 
-## Exportar para WordPress (v2.6)
+## Exportar para WordPress
 
 No resultado do clone, o botão **Exportar para WordPress** baixa
 `<slug>-wordpress.zip` (API: `GET /api/jobs/{id}/wordpress`, com a mesma
@@ -172,7 +172,7 @@ arquivos com extensão executável (.php, .htaccess etc.) são renomeados com
 
 ---
 
-## Editor pós-clone (v2.7)
+## Editor pós-clone
 
 No resultado do clone, **Editar textos e links do clone** personaliza o clone
 antes de baixar ou exportar: troque nome da empresa, telefone/WhatsApp,
@@ -185,7 +185,7 @@ baixe o ZIP ou exporte para WordPress já personalizado.
 
 ---
 
-## Fila de URLs e retry do que falhou (v2.8)
+## Fila de URLs e retry do que falhou
 
 - **Fila de URLs:** em **Fila de URLs** (abaixo do campo de URL), cole até 10
   URLs, uma por linha. Ao clicar em Clonar, elas são clonadas **uma de cada
@@ -193,13 +193,12 @@ baixe o ZIP ou exporte para WordPress já personalizado.
   cada uma (na fila / clonando / concluído / erro) e cada clone vira um ZIP
   separado no histórico. Cancelar para a fila no item atual. Deixe a fila
   vazia para clonar só a URL principal.
-- **Tentar de novo só o que falhou:** a partir desta versão cada recurso que
+- **Tentar de novo só o que falhou:** cada recurso que
   não baixou é registrado de forma estruturada (`stats.failed_assets`).
   Se o clone terminou com falhas, o resultado mostra o botão
   **Tentar de novo só o que falhou (N)**, que baixa novamente apenas esses
   recursos, reescreve as referências nos HTML/CSS, reempacota o ZIP e
-  atualiza as estatísticas — sem recapturar a página. Clones feitos antes
-  da v2.8 não guardam essa lista; nesses casos recapture a página.
+  atualiza as estatísticas — sem recapturar a página. Clones antigos não guardam essa lista; nesses casos recapture a página.
   API: `POST /api/jobs/{id}/retry-failed`.
 
 ---
@@ -329,7 +328,7 @@ Para páginas com **login, CAPTCHA, Cloudflare ou anti-bot**, quem renderiza é 
 
 ---
 
-## Validador automático do clone (v2.5)
+## Validador automático do clone
 
 Ao terminar cada clonagem (opção **Validar clone automaticamente**, ligada por padrão em *Mais opções de captura*), o CloneAgent confere o resultado **offline** antes de empacotar. O relatório aparece no painel de resultado, fica em `result.validation` na API, em `GET /api/jobs/{id}/validation` e dentro do ZIP como **`validacao.json`**. Se o validador falhar, o clone é entregue mesmo assim com relatório parcial — ele nunca derruba um clone pronto.
 
@@ -354,7 +353,7 @@ Status: **90–100 aprovado** · **70–89 atenção** · **abaixo de 70 reprova
 
 ## Testes e CI
 
-A suíte fica em `tests/` e usa **`unittest` da biblioteca padrão** (sem dependência extra de runtime; `requirements-dev.txt` só documenta a separação). Ela cobre a exportação WordPress (estrutura do ZIP, template, neutralização de PHP, endpoint/autorização), o validador, regressões da v2.4.2 (`@import` cíclico/comentado, `<base href>`, charset Latin-1, arquivo único, nomes reservados do Windows, URL/porta inválida) e a API local. Os testes de integração com Chromium são separados e ligados por variável de ambiente.
+A suíte fica em `tests/` e usa **`unittest` da biblioteca padrão** (sem dependência extra de runtime; `requirements-dev.txt` só documenta a separação). Ela cobre a exportação WordPress (estrutura do ZIP, template, neutralização de PHP, endpoint/autorização), o validador, regressões conhecidas (`@import` cíclico/comentado, `<base href>`, charset Latin-1, arquivo único, nomes reservados do Windows, URL/porta inválida) e a API local. Os testes de integração com Chromium são separados e ligados por variável de ambiente.
 
 Windows (na pasta `clone-agent`, com a `.venv` do `iniciar.bat` ou Python no PATH):
 
@@ -386,7 +385,7 @@ O workflow `.github/workflows/tests.yml` roda a suíte completa (incluindo integ
 - Captura integral em **JPEG** limitada a **16.000 px** de altura (o PDF de referência não entra no ZIP, para o pacote não ficar gigante); jobs expiram após **3 horas** (sweeper a cada 15 min).
 - O clone é **front-end estático**: login real, carrinho, busca com banco de dados e APIs privadas não são copiados.
 
-### Performance e Web Vitals (v2.2.1)
+### Performance e Web Vitals
 
 - **Imagens otimizadas:** avatar em **WebP 144×144** (6,6 kB, cobre DPR até 3x sem upscaling, antes JPEG de 15,2 kB) e favicon em **PNG 48×48 quantizado** (1,8 kB, antes 9,0 kB) — **-65%** nos assets de imagem (`24,2 kB → 8,4 kB`), com `<link rel="preload" fetchpriority="high">` e `width`/`height` explícitos.
 - **Gzip seletivo no servidor:** comprime apenas respostas textuais ≥1 kB (HTML/CSS/JS/JSON/SVG) — o HTML da UI cai de **103,4 kB para 26,2 kB (-74,6%)** no fio. Binários já comprimidos (`.zip`, `.pdf`, `.webp`, `.png`, `.woff2`, mídia) nunca são recomprimidos.
@@ -394,7 +393,7 @@ O workflow `.github/workflows/tests.yml` roda a suíte completa (incluindo integ
 - **Zero CDNs ou polyfills na UI:** todos os assets (incluindo as fontes) são locais em `/static`, sem JS legado; o histórico só é renderizado após o primeiro frame (`requestAnimationFrame`) e checa jobs vivos em **1 única requisição em lote** (`GET /api/jobs/alive`), sem gerar 404s no console para clones expirados.
 - **Clones sem FOIT:** `ensure_font_display_swap()` (`cssopt.py`) injeta `font-display: swap` em qualquer `@font-face` sem `font-display` — tanto em folhas `.css` externas (`assets.py`) quanto em `<style>` inline (`htmlproc.py`), com ou sem otimizador de CSS. Respeita comentários/strings e nunca sobrescreve `font-display` explícito do autor (`optional`, `block`, `fallback`).
 
-### Tipografia limpa & premium (v2.3)
+### Tipografia limpa & premium
 
 - **Três famílias variáveis locais (SIL Open Font License 1.1)** em `static/fonts/` (licenças completas em `static/fonts/OFL-LICENSES.txt`), subsetadas com `fontTools` para latino/português, pontuação tipográfica e setas:
   - **Plus Jakarta Sans** (`--font-display`, 26 kB): títulos, marca, cards, números de estatísticas e CTA principal — pesos `700`/`800` com tracking refinado (`-0.03em` no hero).
@@ -402,46 +401,46 @@ O workflow `.github/workflows/tests.yml` roda a suíte completa (incluindo integ
   - **JetBrains Mono** (`--font-mono`, 39 kB): campo de URL, chips de exemplo, logs, listas de arquivos e código.
 - **Zero CLS na troca de fonte:** fallbacks locais (`Segoe UI`/`Arial`/`Liberation Sans`, `Consolas`, `Menlo`) calibrados com `size-adjust`, `ascent-override`, `descent-override` e `line-gap-override` medidos no Chromium. Preload de Jakarta + Inter com `crossorigin`; JetBrains Mono carrega sob demanda sem competir com o LCP.
 
-### Novidades v2.8.0
+### Fila de URLs, retry e logo
 
 Fila de URLs (até 10, uma por vez, com estado por item) e botão
 "Tentar de novo só o que falhou": baixa novamente apenas os recursos
 registrados em `stats.failed_assets`, reescreve as referências e
-reempacota o ZIP, sem recapturar a página. Esta versão também traz a nova
+reempacota o ZIP, sem recapturar a página. Também traz a nova
 logo DevFeraBoy inteira e transparente no cabeçalho (opção “Nova inteira”,
 sem caixa quadrada/circular), com “DevFeraBoy” e “Clonador de Páginas” ao
 lado, além da nova logo no favicon, na extensão e no ícone do executável.
 Detalhes em `CORRECOES.md`.
 
-### Novidades v2.7.0
+### Editor rápido pós-clone
 
 Editor rápido pós-clone: trocar textos e links (nome da empresa, telefone,
 preços, redes sociais) no clone já capturado, com reempacotamento do ZIP e
 relatório por troca. Detalhes em `CORRECOES.md`.
 
-### Novidades v2.6.0
+### Exportação para WordPress
 
 Exportação para WordPress no resultado do clone: ZIP com subpasta pronta para
 `public_html/landing/` e template para tema filho existente (assets via
 `get_stylesheet_directory_uri()`, links internos via `home_url()`), com
 neutralização de PHP vindo do conteúdo clonado. Detalhes em `CORRECOES.md`.
 
-### Novidades v2.5.0
+### Validador automático e testes
 
 Validador automático pós-clone (nota, problemas acionáveis, `validacao.json`, comparação visual desktop/mobile) e suíte de testes em `tests/` com CI no Windows/Linux. Detalhes em `CORRECOES.md`.
 
-### Correções v2.4.2
+### Correções e regressões
 
-Veja `CORRECOES.md` para a lista de bugs corrigidos nesta revisão (deadlock de `@import` cíclico, `<base href>`, tema escuro que não persistia, downloads com chave de API, `@import` comentado gerando 404, nomes reservados do Windows, entre outros) e os testes executados.
+Veja `CORRECOES.md` para a lista de bugs corrigidos no desenvolvimento (deadlock de `@import` cíclico, `<base href>`, tema escuro que não persistia, downloads com chave de API, `@import` comentado gerando 404, nomes reservados do Windows, entre outros) e os testes executados.
 
-### QA validado (v2.4.1)
+### QA validado
 
 - **Checkouts Nuxt 2 + Cloudflare Image Resizing (caso real Kiwify, `pay.kiwify.com.br`):**
   - **`srcset` conforme o padrão HTML/WHATWG:** vírgulas sem espaço dentro de URLs (ex.: `/cdn-cgi/image/fit=scale-down,width=2000/...`) não quebram mais a URL em candidatos fantasmas 404; candidatos de `srcset` que falham nunca ficam remotos competindo com o `src` local em telas Retina (6/6 casos de borda em teste unitário).
   - **Modo `safe` sem tela 404 do Nuxt:** detecta apps Nuxt 2 mesmo com `publicPath` em CDN própria (chunks `<id>-<hash>.js` + `window.__NUXT__`) e remove o bootstrap que, fora da rota original, apagava o DOM renderizando *"This page could not be found / Nuxt"*.
   - **Trackers e gateways online:** cobre Pinterest Tag (`s.pinimg.com/ct/`, `pintrk(`), Datadog (`datadoghq[.-]`, `DD_RUM`, inclusive blocos inline >8 kB), Cloudflare Insights/challenge e, no modo `safe`, SDKs externos de reCAPTCHA/Apple Pay/pagamento que não funcionam offline.
   - **Resultado E2E no link reportado:** `failed: 0`, `warnings: []`, 3/3 imagens principais servidas localmente em DPR=2, checkout visível e fiel à captura original na prévia HTTP e via `file://` em ~1,4–2,7s.
-- **Empacotamento standalone (PyInstaller 6.22):** builds `full` (`onedir` com Chromium embutido) e `lite` (`onefile`) compilados e executados de verdade — `/healthz` `2.4.0`, UI + fontes `.woff2` + `/extension.zip` servidas de dentro do binário congelado, clone E2E real de `https://example.com` com Chromium interno gerando `clone.zip` (`index.html`, `README.md`, `LICENSE`, PNG full-page e PDF) em `DevFeraBoy_Data/jobs/`, e 2ª instância detectando o servidor ativo sem duplicar processo (`rc=0`).
+- **Empacotamento standalone (PyInstaller 6.22):** builds `full` (`onedir` com Chromium embutido) e `lite` (`onefile`) compilados e executados de verdade — `/healthz`, UI + fontes `.woff2` + `/extension.zip` servidas de dentro do binário congelado, clone E2E real de `https://example.com` com Chromium interno gerando `clone.zip` (`index.html`, `README.md`, `LICENSE`, PNG full-page e PDF) em `DevFeraBoy_Data/jobs/`, e 2ª instância detectando o servidor ativo sem duplicar processo (`rc=0`).
 - **Regressão completa no código-fonte:** mantidos 100% dos testes abaixo após a extração de `paths.py`.
 
 - **Web Vitals (Chromium limpo, sem extensões, mediana de 5 cargas frias):**
