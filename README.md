@@ -1,5 +1,15 @@
 ## Featured projects
 
+### 🛡️ LinkSeguro — check a link before you click
+[`linkseguro`](https://github.com/EdgoAlves820/linkseguro)
+
+Check a link before you click, pay or share your data: honest risk signals in plain language (brand impersonation, shorteners, redirect destination, TLS certificate, domain age, suspicious forms), running entirely on your own machine with strong anti-SSRF protection. It never promises a site is "safe" — it shows the evidence. Portuguese, English and Spanish, zero dependencies, Node.js >= 20.
+
+### 🔍 DevGuard Auditoria — passive security and SEO audit
+[`devguard-auditoria`](https://github.com/EdgoAlves820/devguard-auditoria)
+
+A passive security and SEO audit tool for websites, with a plain-language report in Portuguese, English and Spanish: security headers, trust and reputation signals, performance and accessibility checks, and a copyable correction prompt. Zero dependencies, Node.js >= 20.
+
 ### 🖥️ Central do Pc — Windows maintenance panel
 [`central-do-pc-devferaboy-v1.0.1`](./central-do-pc-devferaboy-v1.0.1/)
 
