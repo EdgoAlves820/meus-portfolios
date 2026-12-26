@@ -11,9 +11,9 @@ Check a link before you click, pay or share your data: honest risk signals in pl
 A passive security and SEO audit tool for websites, with a plain-language report in Portuguese, English and Spanish: security headers, trust and reputation signals, performance and accessibility checks, and a copyable correction prompt. Zero dependencies, Node.js >= 20.
 
 ### 🖥️ Central do Pc — Windows maintenance panel
-[`central-do-pc-devferaboy-v1.0.1`](./central-do-pc-devferaboy-v1.0.1/)
+[`central-do-pc-devferaboy-v1.1.0`](./central-do-pc-devferaboy-v1.1.0/)
 
-A Windows diagnostic, cleanup and guided-maintenance panel (v1.0.1) with tools for quick checks, diagnostics, cleanup, network/security analysis and optional DISM/SFC integrity repair — plus a final HTML summary and log. Available in Portuguese, English, Spanish and French. Built with PowerShell and a local web panel.
+A Windows diagnostic, cleanup and guided-maintenance panel (v1.1.0) with tools for quick checks, diagnostics, cleanup, network/security analysis and optional DISM/SFC integrity repair — plus a final HTML summary and log. New in v1.1.0: an Anti-PUP module that scans for known adware/PUP and browser-hijacking patterns and can move known-pattern items to a reversible quarantine (nothing permanently deleted, restore included). Available in Portuguese, English, Spanish and French. Built with PowerShell and a local web panel.
 
 ### 🌐 Page Cloner — download a page to use offline
 [`clonador-de-paginas-devferaboy-v1.0`](./clonador-de-paginas-devferaboy-v1.0/)
