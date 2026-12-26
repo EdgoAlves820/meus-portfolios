@@ -1,0 +1,10 @@
+# Relatórios, logs e arquivos gerados no uso
+*.log
+Central-do-Pc-*.html
+Central-do-Pc-*.csv
+Central-do-Pc-Inventario-*/
+_Duplicados_Quarentena/
+*.bak-*/
+*.tmp
+Thumbs.db
+Desktop.ini
